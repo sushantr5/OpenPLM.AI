@@ -8,7 +8,7 @@ import { who, dateTime } from "../format.js";
 import { badge, tag, card, kv, person, button, dialog, toast, errorText, notice, when, empty, requirements } from "../ui.js";
 
 const ENDED = ["done", "handed_back", "stopped", "failed", "interrupted"];
-const PLANNERS = { builtin: "Built-in planner (deterministic, no AI)", claude: "Claude" };
+const PLANNERS = { builtin: "Built-in planner (deterministic, no AI)", claude: "Claude (API)", "claude-code": "Claude Code agent (real model)" };
 
 export async function render(ctx) {
   const id = ctx.params.id;
@@ -40,7 +40,7 @@ function page(ctx, run, refresh) {
   const actions = h("div.row");
   if (live && (me === run.requester || me === run.sponsor || ctx.state.me.admin))
     actions.append(button("Stop", { kind: "danger", onclick: () => stopDialog(run, refresh) }));
-  if (live && full && run.planner === "claude")
+  if (live && full && ["claude", "claude-code"].includes(run.planner))
     actions.append(button("Send an instruction", { onclick: () => instructDialog(run, refresh) }));
   if (run.change_set) actions.append(h("a.btn", { href: link("/changesets/" + run.change_set) }, "Open its change set"));
 

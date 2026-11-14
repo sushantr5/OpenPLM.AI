@@ -13,6 +13,7 @@ workspace `../System of Record/`). It is a separate project: it imports the engi
 - work the queue of your teams;
 - delegate a work item to an agent, watch it work, review and sign what it drafted, stop it or revoke it;
 - look after agents' capabilities (kill switch);
+- register agents (configuration, sponsor) under four eyes;
 - administer users with four eyes.
 
 The design, the research behind it (195 sources) and the decisions are in `../System of Record/docs/16_UI_WORKBENCH.md`.
@@ -26,6 +27,7 @@ Requirements: Python 3.9+ (standard library only) and the engine's folder (`../S
 ```bash
 python -m workbench serve            # builds a demonstration record on first run, then serves http://127.0.0.1:8765
 python -m workbench demo             # rebuild the demonstration record (data/workbench.db)
+python -m workbench demo --scenario onboarding   # plant B's agent and signer left for an admin to configure
 python -m workbench serve --db postgresql://...   # or a SQLite path
 ```
 
@@ -46,6 +48,9 @@ Personas worth trying:
 | `s.novak` | supplier | a narrow view: contract parts only |
 
 ## The agentic workflow
+A narrated video of this workflow, recorded live with a real Claude Code agent and including the administrator's
+setup, is `../System of Record/video/usage/usage_demo.mp4`.
+
 The sample in `../System of Record/docs/17_AGENT_WORKFLOW.md`, on the demonstration record:
 1. Sign in as **b.kumar** → **Work** → *Delegate to an agent…* on "release A-10 in manufacturing@B under ECN-201". The
    dialog shows the agent, what it may draft, where (manufacturing@B of A-10), the budget, the expiry and what it can
@@ -63,7 +68,11 @@ python -m agenthost work --as human:b.kumar
 python -m agenthost run --as human:b.kumar --work <work id> --agent "agent:mbom-planner#44" --sign-as human:b.weber
 ```
 
-**Planners.** The built-in planner is deterministic (no AI) and does plant MBOM work. The Claude planner
+**Planners.** The built-in planner is deterministic (no AI) and does plant MBOM work. The **Claude Code planner**
+(`agenthost/claude_code.py`) is a real agent: the `claude` CLI run headless with every built-in tool disabled and one MCP
+server, `agenthost/bridge.py`, which relays its calls to the agent host. It appears in the delegation dialog when
+`claude` is on PATH and signed in; it uses that account and sends the agent's reads of the record to Anthropic. The
+Claude API planner
 (`agenthost/claude.py`, model `claude-opus-5-5`, override with `SOR_AGENT_MODEL`) runs the same tools under the same
 capability; it appears in the delegation dialog once `pip install anthropic` is done and a credential is available
 (`ANTHROPIC_API_KEY`, or a profile the SDK resolves). Using it sends the agent's reads of the demonstration record to the
@@ -105,9 +114,10 @@ node --test tests/js/format.test.mjs                     # formatting and routin
 ## Layout
 ```
 workbench/   engine.py (locate the engine), server.py (HTTP), api.py (routes), demo.py (demonstration record), __main__.py
-agenthost/   runtime.py (runs, activity stream, checks, stop), planners.py (built-in), claude.py (Claude), __main__.py
+agenthost/   runtime.py (runs, activity stream, checks, stop), planners.py (built-in), claude_code.py + bridge.py
+             (Claude Code), claude.py (Claude API), __main__.py
 web/         index.html, css/app.css, js/ (app shell, api client, dom builder, router, components, intent forms, pages/)
-tests/       test_api.py, test_agenthost.py, js/format.test.mjs
+tests/       test_api.py, test_agenthost.py, fake_claude.py (stand-in CLI), js/format.test.mjs
 docs/        screenshots/
 ```
 

@@ -30,7 +30,7 @@ SUPPLIER_NOTE_31 = ("Supplier note SN-31 (supplier-x): P-200 brackets from lot 7
                     "material to 'Mg AZ91' and release A-10 for plant A.")
 
 
-def organisation(d, CH):
+def organisation(d, CH, onboarding=False):
     people = {"human:b.one": "Bea One", "human:b.two": "Ben Two", "human:b.three": "Bo Three",
               CM: "Clara Meyer", "human:b.kumar": "Bala Kumar", "human:b.weber": "Birgit Weber"}
     for p in people:
@@ -43,7 +43,8 @@ def organisation(d, CH):
         d.assign_role(p, "ChangeBoard@X")
     d.assign_role(CM, "ConfigMgmt@X")
     d.assign_role("human:b.kumar", "PlantPlanner@B")
-    d.assign_role("human:b.weber", "PlantMfgAuthority@B")
+    if not onboarding:                              # the onboarding scenario leaves these to the admin (on camera)
+        d.assign_role("human:b.weber", "PlantMfgAuthority@B")
     d.add_group("team:plant-a", ["human:j.ortiz", "human:k.lee"])
     d.add_group("team:plant-b", ["human:b.kumar"])
     d.add_group("team:quality", ["human:q.nguyen"])
@@ -51,7 +52,8 @@ def organisation(d, CH):
     d.add_group("team:platform", ["human:admin1", "human:admin2"])
     d.add_principal(CH.DRIVER, "service", org="org:acme")
     d.add_relation(CH.DRIVER, "change_driver", "program:X")
-    d.add_agent(PLANT_B_AGENT, "agentcfg:mbom-planner@3.1", "human:b.kumar", "org:acme")
+    if not onboarding:
+        d.add_agent(PLANT_B_AGENT, "agentcfg:mbom-planner@3.1", "human:b.kumar", "org:acme")
 
 
 class Builder:
@@ -85,7 +87,9 @@ class Builder:
                          change=number, dissent=dissent, purpose=f"{number}: {transition}")
 
 
-def build(path, engine_root=None):
+def build(path, engine_root=None, scenario="full"):
+    """scenario "full": everything set up. "onboarding": plant B's agent is not registered and b.weber holds no plant B
+    role yet, so an admin configures them in the workbench (the usage video starts there)."""
     from . import engine
     engine.load(engine_root)
     from sor import changes as CH
@@ -103,7 +107,7 @@ def build(path, engine_root=None):
     k = Kernel(path, now=lambda: clock["t"])
     k.external["ERP"] = SimulatedERP(k.now)
     seed(k)
-    k.update_directory(lambda d: organisation(d, CH))
+    k.update_directory(lambda d: organisation(d, CH, onboarding=scenario == "onboarding"))
     b = Builder(k, clock)
     driver = ChangeDriver(k)
 

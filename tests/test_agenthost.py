@@ -2,6 +2,7 @@
 when its capability is revoked, and shows its stream only to the people it works for."""
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import types
@@ -184,6 +185,41 @@ class HostReviewFixesTest(HostCase):
         self.assertEqual(self.k._load_cs(run.change_set)["state"], "UnderReview")
         report = next(e for e in run.events if e.get("state") == "stopped")
         self.assertIn("not abandoned", report["text"])
+
+
+class ClaudeCodeRunTest(HostCase):
+    """The Claude Code planner over its MCP bridge, with a stand-in CLI (tests/fake_claude.py) that speaks the same
+    protocol: tools reach the engine through the host, the session parks after "submitted" and is resumed."""
+
+    def setUp(self):
+        from agenthost.claude_code import ClaudeCodePlanner
+        fake = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_claude.py")
+        self.planners = {"claude-code": ClaudeCodePlanner(command=[sys.executable, fake])}
+        super().setUp()
+
+    def test_the_cli_agent_drafts_parks_resumes_and_commits_through_the_bridge(self):
+        run = self.settle(self.host.delegate(PLANNER, self.work["id"], AGENT, INTENTS, planner="claude-code"))
+        self.assertEqual(run.state, "waiting_review", [e for e in run.events if e["kind"] in ("error", "handback")])
+        self.assertEqual([e["tool"] for e in self.kinds(run, "action")],
+                         ["my_task", "describe_intents", "open_change_set", "apply_intent", "apply_intent", "dry_run",
+                          "submit_for_review"])
+        self.assertTrue(any("deriving" in e["text"] for e in self.kinds(run, "thought")))
+        with self.lock:
+            self.k.approve(run.change_set, SIGNER)
+        self.host.tick()
+        self.settle(run)
+        self.assertEqual(run.state, "done", [e for e in run.events if e["kind"] in ("error", "handback")])
+        self.assertTrue(all(c["ok"] for c in self.kinds(run, "verified")[-1]["checks"]))
+        self.assertEqual(WorkQueue(self.k).get(self.work["id"])["state"], "done")
+
+    def test_a_refusal_reaches_the_model_and_the_stream(self):
+        os.environ["FAKE_CLAUDE_SCRIPT"] = "refused"
+        try:
+            run = self.settle(self.host.delegate(PLANNER, self.work["id"], AGENT, INTENTS, planner="claude-code"))
+        finally:
+            del os.environ["FAKE_CLAUDE_SCRIPT"]
+        self.assertEqual(run.state, "handed_back")
+        self.assertEqual([b["tool"] for b in self.kinds(run, "boundary")], ["apply_intent"])
 
 
 # ---------------------------------------------------------------------- the Claude planner, with a scripted client

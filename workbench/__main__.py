@@ -23,6 +23,8 @@ def main(argv=None):
         p = sub.add_parser(name)
         p.add_argument("--db", default=DEFAULT_DB, help="SQLite file or postgresql:// URL")
         p.add_argument("--engine", default=None, help="the engine's prototype/ folder (or set SOR_ENGINE)")
+        p.add_argument("--scenario", default="full", choices=["full", "onboarding"],
+                       help="onboarding: plant B's agent and signer are left for an admin to configure")
         if name == "serve":
             p.add_argument("--host", default="127.0.0.1")
             p.add_argument("--port", type=int, default=8765)
@@ -39,7 +41,7 @@ def main(argv=None):
         os.makedirs(os.path.dirname(os.path.abspath(a.db)), exist_ok=True)
         from .demo import build
         print(f"building the demonstration record in {a.db} (engine: {root}) ...")
-        build(a.db, root)
+        build(a.db, root, a.scenario)
         if os.path.isdir(runs):                       # runs of an earlier record would point at nothing
             import shutil
             shutil.rmtree(runs)

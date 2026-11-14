@@ -485,4 +485,5 @@ def _clip(data, limit=6000):
 def default_planners():
     from .planners import BuiltinPlanner
     from .claude import ClaudePlanner
-    return {"builtin": BuiltinPlanner(), "claude": ClaudePlanner()}
+    from .claude_code import ClaudeCodePlanner
+    return {"builtin": BuiltinPlanner(), "claude-code": ClaudeCodePlanner(), "claude": ClaudePlanner()}

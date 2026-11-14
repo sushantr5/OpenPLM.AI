@@ -301,5 +301,35 @@ class AgentWorkflowApiTest(ApiTestCase):
         self.assertEqual(admin["visibility"], "meta")
         self.assertFalse(any("text" in e or "result" in e for e in admin["events"]))
 
+
+class AgentRegistrationTest(ApiTestCase):
+    """The admin registers an agent (a grant: four eyes); the onboarding scenario leaves plant B for the admin."""
+
+    def test_registering_an_agent_needs_a_second_admin(self):
+        a1, a2 = self.client("human:admin1"), self.client("human:admin2")
+        op = {"op": "add_agent", "principal": "agent:mbom-planner#45", "config": "agentcfg:mbom-planner@3.1",
+              "sponsor": "human:b.kumar"}
+        status, req, _ = a1.post("/api/admin/requests", {"ops": [op], "reason": "plant B planning agent"})
+        self.assertEqual((status, req["state"]), (200, "pending"))
+        self.assertNotIn("agent:mbom-planner#45", [a["principal"] for a in a1.get("/api/admin/directory")[1]["agents"]])
+        self.assertEqual(a1.post(f"/api/admin/requests/{req['request']}/decide", {"decision": "approve"})[0], 403)
+        self.assertEqual(a2.post(f"/api/admin/requests/{req['request']}/decide", {"decision": "approve"})[1]["state"],
+                         "applied")
+        agent = next(a for a in a1.get("/api/admin/directory")[1]["agents"] if a["principal"] == "agent:mbom-planner#45")
+        self.assertEqual(agent["sponsor"], "human:b.kumar")
+        self.assertIn("derive_mbom", agent["ceiling"])
+
+    def test_the_onboarding_scenario_leaves_plant_b_to_the_admin(self):
+        from sor.kernel import Kernel
+        d = tempfile.mkdtemp()
+        try:
+            k = Kernel(build(os.path.join(d, "onboarding.db"), scenario="onboarding"))
+            directory = k.directory()
+            self.assertIsNone(directory.principal("agent:mbom-planner#44"))
+            self.assertNotIn("PlantMfgAuthority@B", directory.roles_of("human:b.weber"))
+            k.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
 if __name__ == "__main__":
     unittest.main()

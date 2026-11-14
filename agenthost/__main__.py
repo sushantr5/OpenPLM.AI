@@ -51,7 +51,7 @@ def main(argv=None):
         if name == "run":
             p.add_argument("--work", required=True)
             p.add_argument("--agent", required=True)
-            p.add_argument("--planner", default="builtin", choices=["builtin", "claude"])
+            p.add_argument("--planner", default="builtin", choices=["builtin", "claude-code", "claude"])
             p.add_argument("--intents", default=",".join(INTENTS))
             p.add_argument("--sign-as", default=None)
     a = ap.parse_args(argv)

@@ -209,7 +209,7 @@ function addPersonDialog(ctx) {
 // ------------------------------------------------------------------ agents, groups, roles, requests, log
 async function agents(ctx) {
   const d = await get("/api/admin/directory");
-  return card("Agents", table({ rows: d.agents, columns: [
+  return card("Agents", table({ rows: d.agents, empty: "No agents registered.", columns: [
     { label: "Agent", render: (a) => h("div.row", {}, person(a.principal), a.disabled ? badge("revoked", "disabled") : null) },
     { label: "Sponsor", render: (a) => h("div.row", {}, person(a.sponsor), a.sponsor_disabled ? badge("revoked", "sponsor disabled") : null) },
     { label: "Configuration", render: (a) => h("div", {}, h("code", {}, a.config), h("div.small.muted", {}, `${a.harness} harness${a.itar_allowed ? " · ITAR cleared" : ""}`)) },
@@ -217,7 +217,39 @@ async function agents(ctx) {
     { label: "Last action", render: (a) => when(a.last_activity), nowrap: true },
     { label: "", render: (a) => a.disabled ? null : button("Kill switch", { size: "sm", kind: "danger", title: "Disable this agent: every capability it holds stops working at the next decision",
       onclick: () => reasonDialog(ctx, `Disable ${who(a.principal)}`, "The agent is disabled at once; its capabilities and drafts stop working.", [{ op: "disable", principal: a.principal }], { ok: "Disable agent", danger: true }) }) },
-  ] }), { flush: true, foot: h("span.muted", {}, "Roles are never assigned to agents: they act through purpose-bound capabilities (see Agents) and never sign.") });
+  ] }), { flush: true, action: button("Register an agent", { kind: "primary", size: "sm", onclick: () => registerAgentDialog(ctx, d) }),
+    foot: h("span.muted", {}, "Roles are never assigned to agents: they act through purpose-bound capabilities (see Agents) and never sign.") });
+}
+
+// Registering an agent is a grant: a second admin approves it. The configuration fixes what the agent may ever do
+// (its ceiling); each delegation then grants a purpose-bound slice of that, and the sponsor stays accountable.
+function registerAgentDialog(ctx, d) {
+  const id = h("input", { id: "ag-id", placeholder: "agent:mbom-planner#44" });
+  const cfgSel = h("select", { id: "ag-cfg" }, d.agent_configs.map((c) => h("option", { value: c.config }, c.config.replace("agentcfg:", ""))));
+  const sponsorSel = h("select", { id: "ag-sponsor" }, d.people.filter((p) => !p.disabled).map((p) => h("option", { value: p.principal },
+    `${who(p.principal)}${p.roles.length ? ` · ${p.roles.join(", ")}` : ""}`)));
+  const ceiling = h("div");
+  const drawCeiling = () => {
+    const c = d.agent_configs.find((x) => x.config === cfgSel.value) || {};
+    mount(ceiling, kv([["May ever draft", h("div.chips", {}, (c.ceiling || []).map((i) => tag(i)))],
+      ["Harness", c.harness || "internal"], ["Export control", c.itar_allowed ? tag("ITAR cleared", "itar") : "not cleared"],
+      ["Never", "sign or approve; hold roles; act without a capability its sponsor's team grants"]]));
+  };
+  cfgSel.addEventListener("change", drawCeiling);
+  drawCeiling();
+  const reason = h("textarea", { id: "ag-reason", placeholder: "Why (kept in the request and the log)" });
+  const status = h("div");
+  const dlg = dialog({ title: "Register an agent", wide: true,
+    intro: "An agent is an identity with a sponsor and a configuration. Registering one is a grant: a second admin must approve it.",
+    body: h("div.stack", {}, h("div.form-grid", {}, h("div.field", {}, h("label", { for: "ag-id" }, "Agent id *"), id),
+      h("div.field", {}, h("label", { for: "ag-cfg" }, "Configuration"), cfgSel),
+      h("div.field", {}, h("label", { for: "ag-sponsor" }, "Sponsor (accountable person)"), sponsorSel)), ceiling,
+      h("div.field", {}, h("label", { for: "ag-reason" }, "Reason"), reason), status),
+    actions: [button("Cancel", { onclick: () => dlg.close() }), button("Request", { kind: "primary", onclick: async () => {
+      if (!/^agent:[a-z0-9._-]+#[0-9]+$/.test(id.value.trim())) { mount(status, notice("bad", "Agent ids look like agent:name#number")); return; }
+      dlg.close();
+      await request(ctx, [{ op: "add_agent", principal: id.value.trim(), config: cfgSel.value, sponsor: sponsorSel.value }], reason.value.trim());
+    } })] });
 }
 
 async function groups(ctx) {
