@@ -112,8 +112,10 @@ export function intentForm(intent, fixed = {}, ctx = {}) {
       const rows = h("div.stack-sm");
       const props = Object.entries(ctx.spec || {}).filter(([p, s]) => !["part_number", "program", "labels", "plant", "status"].includes(p) && !s.system);
       const addRow = (prop = "", val = "") => {
-        const sel = h("select", { "aria-label": "Property" }, h("option", { value: "" }, "Choose a property…"),
-          props.map(([p, s]) => h("option", { value: p, selected: p === prop }, `${p}${s.group ? ` (${s.group})` : ""}`)));
+        // Without the item's property list (e.g. "Add a step" before an item is known) the name is typed.
+        const sel = props.length ? h("select", { "aria-label": "Property" }, h("option", { value: "" }, "Choose a property…"),
+          props.map(([p, s]) => h("option", { value: p, selected: p === prop }, `${p}${s.group ? ` (${s.group})` : ""}`)))
+          : h("input", { "aria-label": "Property", value: prop, placeholder: "property, e.g. thickness_mm" });
         const input = h("input", { "aria-label": "Value", value: val, placeholder: "new value" });
         const row = h("div.row", {}, sel, input, h("button.btn.ghost.sm", { type: "button", onclick: () => row.remove() }, "Remove"));
         row._read = () => {
@@ -176,5 +178,6 @@ export function coerce(raw, spec) {
   if (t === "bool") return raw === "true" || raw === "yes";
   if (t === "quantity") return { value: Number(raw), unit: spec.unit || "" };
   if (t === "list") return raw.split(",").map((x) => x.trim()).filter(Boolean);
+  if (!t && /^-?\d+(\.\d+)?$/.test(raw.trim())) return Number(raw);   // a typed property with no schema at hand
   return raw;
 }

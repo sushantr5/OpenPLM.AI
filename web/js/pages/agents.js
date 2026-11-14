@@ -1,11 +1,11 @@
 // Agents: the capabilities I requested or sponsor (all of them for a platform admin), with a kill switch.
 import { h } from "../dom.js";
 import { get, post } from "../api.js";
-import { qualification } from "../format.js";
+import { link } from "../router.js";
 import { badge, tag, card, table, when, person, button, dialog, toast, errorText, kv } from "../ui.js";
 
 export async function render(ctx) {
-  const rows = await get("/api/capabilities");
+  const [rows, runs] = await Promise.all([get("/api/capabilities"), get("/api/agents/runs")]);
   const me = ctx.state.me;
   const reload = () => ctx.navigate("/agents", { t: Date.now() });
   const revoke = (c) => {
@@ -17,7 +17,17 @@ export async function render(ctx) {
   };
   return h("div", {},
     h("div.page-head", {}, h("div.title", {}, h("h1", {}, "Agents"),
-      h("div.sub", {}, `Agents act only through purpose-bound, expiring capabilities and never sign. ${me.agents.length ? `You sponsor: ${me.agents.join(", ")}.` : "You sponsor no agents."}`))),
+      h("div.sub", {}, `Agents act only through purpose-bound, expiring capabilities and never sign. ${me.agents.length ? `You sponsor: ${me.agents.join(", ")}.` : "You sponsor no agents."} Delegate work from the Work page.`))),
+    card("Runs", table({ rows: runs, empty: "No agent runs you delegated or sponsor. Delegate a work item from Work.",
+      onRow: (r) => ctx.navigate("/runs/" + r.id),
+      columns: [
+        { label: "Agent", render: (r) => person(r.agent) },
+        { label: "Task", render: (r) => h("a", { href: link("/runs/" + r.id) }, r.task || r.id) },
+        { label: "For", render: (r) => person(r.requester) },
+        { label: "State", render: (r) => badge(r.state) },
+        { label: "Change set", render: (r) => r.change_set ? h("a", { href: link("/changesets/" + r.change_set) }, h("code.small", {}, r.change_set)) : "—" },
+        { label: "Started", render: (r) => when(r.started), nowrap: true },
+      ] }), { flush: true, count: runs.length }),
     card("Capabilities", table({ rows, empty: "No capabilities you requested or sponsor.",
       columns: [
         { label: "Agent", render: (c) => person(c.holder) },

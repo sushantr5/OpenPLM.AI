@@ -14,7 +14,7 @@ from .server import HttpError, Router, Sessions, COOKIE
 
 
 class App:
-    def __init__(self, kernel, driver_interval=20, verbose=False):
+    def __init__(self, kernel, driver_interval=20, verbose=False, agent_store=None, agent_pace=0.0):
         from sor import admin as AD
         from sor import changes as CH
         from sor import compare as CMP
@@ -38,8 +38,16 @@ class App:
         self.allowed_hosts = set()
         self.driver_interval = driver_interval
         self._stop = threading.Event()
+        from agenthost.runtime import Host
+        # Agents run in this process but outside the engine's trust boundary: each holds one capability token and
+        # reaches the engine only through its MCP tools (agenthost/runtime.py).
+        self.agents = Host(kernel, self.lock, agent_store, pace=agent_pace, on_write=self._after_agent_write)
         self._routes()
         self.services()
+
+    def _after_agent_write(self):
+        self.queue.pump()
+        self.driver.on_events()
 
     # ------------------------------------------------------------------ background services
     def services(self):
@@ -51,6 +59,7 @@ class App:
             self.driver.resync()
             self.AD.expire(self.k)                    # time-bound grants whose time has passed
             self.projector.sync()
+        self.agents.tick()                            # resume runs whose reviewers acted; stop revoked ones
 
     def start_timer(self):
         def loop():
@@ -143,8 +152,18 @@ class App:
         r("GET", "/api/inbox", lambda req: self.call(W.inbox, k, req.principal))
         r("GET", "/api/changesets", lambda req: self.call(W.my_change_sets, k, req.principal))
         r("GET", "/api/changes", lambda req: self.call(W.changes, k, req.principal))
-        r("GET", "/api/work", lambda req: self.call(W.my_work, k, req.principal,
-                                                   include_closed=req.arg("closed") == "1"))
+        def work(req):
+            with self.lock:
+                rows = W.my_work(k, req.principal, include_closed=req.arg("closed") == "1")
+                runs = {}
+                for x in self.agents.list(req.principal):     # newest first: the latest run this person may see
+                    runs.setdefault(x["work_item"], x)
+            for row in rows:
+                run = runs.get(row["id"])
+                row["run"] = run and {"id": run["id"], "state": run["state"], "agent": run["agent"]}
+            return rows
+
+        r("GET", "/api/work", work)
         r("GET", "/api/releases", lambda req: self.call(W.releases, k, req.principal, req.arg("limit", int, 50)))
         r("GET", "/api/activity", lambda req: self.call(W.activity, k, req.principal, req.arg("limit", int, 30)))
 
@@ -206,7 +225,16 @@ class App:
             return {"change_set": self.call(k.open_change_set, req.principal, purpose, change=req.field("change"))}
 
         def cs_detail(req):
-            return self.call(W.review, k, req.principal, req.params["cs"])
+            out = self.call(W.review, k, req.principal, req.params["cs"])   # the engine decides who may review
+            note = self.agents.review_note(req.params["cs"])
+            if note:                                    # the agent's account, the host's checks, its boundaries
+                run = self.agents.runs[note["run"]]
+                level = self.call(self.agents.visibility, run, req.principal)
+                if level != "full":                     # free text from the agent only for readers of the whole run
+                    note["handback"] = note["handback"] and {"outcome": note["handback"]["outcome"]}
+                    note["boundaries"] = [{"tool": b["tool"], "status": b["status"]} for b in note["boundaries"]]
+                out["agent_run"] = dict(note, run_visible=level is not None)
+            return out
 
         def add_intent(req):
             out = self.call(k.apply_intent, req.params["cs"], req.principal, req.field("intent", required=True),
@@ -282,6 +310,100 @@ class App:
 
         r("POST", "/api/work/(?P<id>work:[0-9a-f]+)/claim", claim)
         r("POST", "/api/work/(?P<id>work:[0-9a-f]+)/complete", complete)
+
+        # --- delegating work to agents, and watching them work (agenthost) ---------------------------------
+        def delegation(req):
+            """What the delegation dialog offers: agents whose sponsor is in the item's team, their ceilings, the
+            intents the item suggests, the scope the capability will get, and the planners available."""
+            with self.lock:
+                item = self.queue.get(req.params["id"])
+                view = k.view()
+                if item["subject"] and view.meta(item["subject"]) and                         not k._visible(k.directory(), k.read_chain(req.principal), view, item["subject"]):
+                    raise HttpError(404, "NotFound", "not found")
+                if not self.queue._member(req.principal, item["team"]):
+                    raise HttpError(403, "Denied", f"only {item['team']} delegates its work")
+                d = k.directory()
+                agents = []
+                for p, v in sorted(d.data["principals"].items()):
+                    sponsor = v["attrs"].get("sponsor")
+                    if v["kind"] != "agent" or not sponsor or k.is_revoked(f"principal:{p}") \
+                            or not self.queue._member(sponsor, item["team"]):
+                        continue
+                    cfg = d.agent_config(v["attrs"].get("config")) or {}
+                    agents.append({"agent": p, "sponsor": sponsor, "config": v["attrs"].get("config"),
+                                   "ceiling": sorted(cfg.get("ceiling") or []), "harness": cfg.get("harness")})
+            key = (item.get("item_key") or "").split("|")
+            view = key[2] if len(key) == 3 and key[0] == "impl" else None
+            suggested = ["derive_mbom", "release", "add_usage", "allocate"] if (view or "").startswith("manufacturing@") \
+                else []
+            planners = []
+            for name, pl in self.agents.planners.items():
+                ok, why = pl.available()
+                planners.append({"name": name, "label": pl.label, "available": ok, "why": why})
+            return {"work": {key2: item.get(key2) for key2 in ("id", "task", "team", "kind", "state", "part_number",
+                                                                "claimed_by", "due")},
+                    "scope": {"root": item.get("part_number"), "view": view} if view else
+                             {"entities": [item.get("part_number")]},
+                    "agents": agents, "suggested": suggested, "planners": planners}
+
+        def delegate(req):
+            intents = req.field("intents", required=True)
+            if not isinstance(intents, list) or not intents or not all(isinstance(i, str) for i in intents):
+                raise HttpError(400, "InvalidRequest", "choose at least one intent the agent may draft")
+            try:
+                max_objects = int(req.field("max_objects", default=60))
+                ttl_hours = float(req.field("ttl_hours", default=8))
+            except (TypeError, ValueError):
+                raise HttpError(400, "InvalidRequest", "budget and expiry are numbers")
+            if not (1 <= max_objects <= 500 and 0.25 <= ttl_hours <= 72):
+                raise HttpError(400, "InvalidRequest", "budget 1–500 objects, expiry 15 minutes to 72 hours")
+            try:
+                run = self.agents.delegate(req.principal, req.params["id"], req.field("agent", required=True), intents,
+                                           planner=req.field("planner", default="builtin"), max_objects=max_objects,
+                                           ttl_hours=ttl_hours, instructions=req.field("instructions", default=""))
+            except ValueError as e:
+                raise HttpError(400, "InvalidRequest", str(e))
+            return run.header()
+
+        def run_view(req):
+            with self.lock:
+                out = self.agents.view(req.params["id"], req.principal, after=req.arg("after", int, 0))
+            if out is None:
+                raise HttpError(404, "NotFound", "not found")
+            return out
+
+        def run_control(action):
+            def handler(req):
+                run = self.agents.runs.get(req.params["id"])
+                with self.lock:
+                    level = self.agents.visibility(run, req.principal) if run else None
+                    admin = k.directory().has(req.principal, "admin", "platform")
+                if level is None:
+                    raise HttpError(404, "NotFound", "not found")
+                if action == "stop":
+                    if not (req.principal in (run.requester, run.sponsor) or admin):
+                        raise HttpError(403, "Denied", "only the delegator, the sponsor or a platform admin stops a run")
+                    self.agents.stop(run.id, req.principal, (req.field("reason") or "").strip() or "stopped by a person",
+                                     abandon=req.field("abandon") is True)
+                else:
+                    if req.principal not in (run.requester, run.sponsor):
+                        raise HttpError(403, "Denied", "only the delegator or the sponsor instructs an agent")
+                    text = (req.field("text") or "").strip()
+                    if not text:
+                        raise HttpError(400, "InvalidRequest", "write the instruction")
+                    try:
+                        self.agents.instruct(run.id, req.principal, text[:2000])
+                    except ValueError as e:
+                        raise HttpError(400, "InvalidRequest", str(e))
+                return run.header()
+            return handler
+
+        r("GET", "/api/work/(?P<id>work:[0-9a-f]+)/delegation", delegation)
+        r("POST", "/api/work/(?P<id>work:[0-9a-f]+)/delegate", delegate)
+        r("GET", "/api/agents/runs", lambda req: self.call(self.agents.list, req.principal))
+        r("GET", "/api/agents/runs/(?P<id>run:[0-9a-f]+)", run_view)
+        r("POST", "/api/agents/runs/(?P<id>run:[0-9a-f]+)/stop", run_control("stop"))
+        r("POST", "/api/agents/runs/(?P<id>run:[0-9a-f]+)/instruct", run_control("instruct"))
         r("GET", "/api/capabilities", lambda req: self.call(W.capabilities, k, req.principal))
         r("POST", "/api/capabilities/(?P<id>cap:[0-9a-f]+)/revoke",
           lambda req: self.call(W.revoke_capability, k, req.principal, req.params["id"]))

@@ -1,6 +1,6 @@
 // Shell: sign-in gate, navigation, global search, the "as of" mode, theme, and routing to pages.
 import { h, mount, clear } from "./dom.js";
-import { get, post, del, enc } from "./api.js";
+import { get, post, del, enc, setReadOnly } from "./api.js";
 import { parse, link, itemLink } from "./router.js";
 import { who } from "./format.js";
 import { avatar, button, toast, errorText, loading, notice } from "./ui.js";
@@ -19,6 +19,7 @@ const PAGES = {
   release: () => import("./pages/release.js"),
   compare: () => import("./pages/compare.js"),
   agents: () => import("./pages/agents.js"),
+  run: () => import("./pages/run.js"),
   admin: () => import("./pages/admin.js"),
   activity: () => import("./pages/activity.js"),
 };
@@ -39,6 +40,7 @@ const store = {
 };
 
 export const state = { me: null, asOf: store.get("asOf"), counts: {} };
+setReadOnly(state.asOf);
 const app = document.getElementById("app");
 let navEl, mainEl, bannerEl;
 
@@ -56,6 +58,7 @@ export function navigate(path, query) {
 export function setAsOf(value) {
   state.asOf = value || null;
   store.set("asOf", state.asOf);
+  setReadOnly(state.asOf);
   renderBanner();
   route();
 }
@@ -135,7 +138,7 @@ export async function refreshCounts() {
 function renderBanner() {
   if (!bannerEl) return;
   mount(bannerEl, state.asOf ? h("div.asof-banner", { role: "status" },
-    `Viewing the record as of ${state.asOf} — read-only. Hidden items read as not found, as they do today.`,
+    `Viewing the record as of ${state.asOf} — read-only: nothing can be changed. Item and change pages show that date; other pages show today's record.`,
     h("span.spacer"), button("Return to now", { size: "sm", onclick: () => setAsOf(null) })) : null);
 }
 

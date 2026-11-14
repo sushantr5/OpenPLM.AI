@@ -140,7 +140,9 @@ function actionsList(actions) {
 async function structure(item, ctx, asOf) {
   const { query, navigate } = ctx;
   const ref = item.props.part_number || item.id;
-  const view = query.view || item.views[0] || "engineering";
+  // A plant kit has lines only in its plant's view: open there rather than on an empty engineering view.
+  const plantView = item.type === "ManufacturingKit" ? item.views.find((v) => v !== "engineering") : null;
+  const view = query.view || plantView || item.views[0] || "engineering";
   const selection = query.selection || "WORKING";
   const params = { view, selection, unit: query.unit, date: query.date, ...asOf };
   const go = (patch) => navigate("/items/" + enc(ref), { ...query, tab: "structure", ...patch });
@@ -190,7 +192,8 @@ export function draftDialog(ctx, item, intent) {
     go.disabled = true;
     try {
       const { change_set } = await post("/api/changesets", { purpose: purpose.value.trim(), change: change.value || undefined });
-      await post(`/api/changesets/${change_set}/intents`, { intent, params });
+      try { await post(`/api/changesets/${change_set}/intents`, { intent, params }); }
+      catch (e) { await post(`/api/changesets/${change_set}/abandon`).catch(() => {}); throw e; }   // no orphan draft
       await post(`/api/changesets/${change_set}/dry-run`);
       d.close();
       ctx.refreshCounts();

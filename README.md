@@ -11,6 +11,7 @@ workspace `../System of Record/`). It is a separate project: it imports the engi
 - follow engineering changes (ECNs) through their stages, with each guard, the evidence, the timeline of signatures and the
   work per plant;
 - work the queue of your teams;
+- delegate a work item to an agent, watch it work, review and sign what it drafted, stop it or revoke it;
 - look after agents' capabilities (kill switch);
 - administer users with four eyes.
 
@@ -39,9 +40,34 @@ Personas worth trying:
 | `r.chen` | design authority | Approvals: sign the pending ECN-201 change set |
 | `c.meyer` | configuration management | Changes → ECN-201: overdue plant B, guards, timeline with dissent |
 | `b.two` | change board | Approvals: the ECN-203 disposition |
-| `b.kumar` | plant B planner | Work: the overdue plant B release |
+| `b.kumar` | plant B planner | Work: delegate the overdue plant B release to an agent and watch the run |
+| `b.weber` | plant B manufacturing authority | Approvals: review and sign the agent's plant B MBOM |
 | `admin1`, `admin2` | platform admins | Administration: request a grant as one, approve as the other; Directory log → Verify |
 | `s.novak` | supplier | a narrow view: contract parts only |
+
+## The agentic workflow
+The sample in `../System of Record/docs/17_AGENT_WORKFLOW.md`, on the demonstration record:
+1. Sign in as **b.kumar** → **Work** → *Delegate to an agent…* on "release A-10 in manufacturing@B under ECN-201". The
+   dialog shows the agent, what it may draft, where (manufacturing@B of A-10), the budget, the expiry and what it can
+   never do. Delegate.
+2. The run page shows the agent working: its notes (its account), each tool call with the engine's answer, and refused
+   calls. It reads ECN-201, the released EBOM and plant B's rules, notices a supplier note with text addressed to agents
+   (and ignores it), drafts and checks the plant B MBOM, submits it, and parks.
+3. Sign in as **b.weber** → **Approvals** → the agent's change set. The diff reads as BOM lines; the "Drafted by an agent"
+   card shows its account beside the host's checks against the record. Sign.
+4. The agent resumes, gets ERP's readiness, commits; the work item closes and ECN-201 moves to verification.
+
+Without a browser (the operator signs as b.weber, and says so):
+```bash
+python -m agenthost work --as human:b.kumar
+python -m agenthost run --as human:b.kumar --work <work id> --agent "agent:mbom-planner#44" --sign-as human:b.weber
+```
+
+**Planners.** The built-in planner is deterministic (no AI) and does plant MBOM work. The Claude planner
+(`agenthost/claude.py`, model `claude-opus-5-5`, override with `SOR_AGENT_MODEL`) runs the same tools under the same
+capability; it appears in the delegation dialog once `pip install anthropic` is done and a credential is available
+(`ANTHROPIC_API_KEY`, or a profile the SDK resolves). Using it sends the agent's reads of the demonstration record to the
+Claude API.
 
 ## How it is built
 ```
@@ -49,7 +75,11 @@ browser (ES modules, no build)  --JSON-->  workbench/server.py + api.py  --in-pr
   web/js/pages/*.js                          sessions, CSRF header, Host check, CSP         kernel, workspace, admin,
   web/js/ui.js (tree-grid, dialogs, ...)     one route per engine call                      changes, compare, search
                                              runs work queue, change driver, search index
+                                             agenthost/: agent runs ──JSON-RPC──> sor.mcp_server (agent + token)
 ```
+- **Agents hold no more than their capability.** The agent host runs each agent in a thread with one capability token; it
+  reaches the engine only through the MCP tools, re-authorized on every call. A run's state is derived from its
+  activity stream; its hand-back is checked against the record; it parks for human signatures.
 - **The workbench holds no authority.** Every read is one of the engine's mediated reads, so hidden items read as "not
   found". Every write is a change set. The actions offered on an item come from the engine's own discovery (`evaluate`).
 - **Safety:**
@@ -68,15 +98,16 @@ browser (ES modules, no build)  --JSON-->  workbench/server.py + api.py  --in-pr
 
 ## Tests
 ```bash
-python -m unittest discover -s tests -p "test_*.py"     # API end to end against a real server on a free port
+python -m unittest discover -s tests -p "test_*.py"     # API end to end on a real server; the agent host
 node --test tests/js/format.test.mjs                     # formatting and routing helpers
 ```
 
 ## Layout
 ```
 workbench/   engine.py (locate the engine), server.py (HTTP), api.py (routes), demo.py (demonstration record), __main__.py
+agenthost/   runtime.py (runs, activity stream, checks, stop), planners.py (built-in), claude.py (Claude), __main__.py
 web/         index.html, css/app.css, js/ (app shell, api client, dom builder, router, components, intent forms, pages/)
-tests/       test_api.py, js/format.test.mjs
+tests/       test_api.py, test_agenthost.py, js/format.test.mjs
 docs/        screenshots/
 ```
 
@@ -84,4 +115,6 @@ docs/        screenshots/
 - Development sign-in only; signing re-authentication is simulated.
 - The tree-grid is not virtualized: large structures load whole.
 - One engine connection, calls serialized: a research tool, not a multi-user server.
+- Agent runs do not survive a server restart (they are marked interrupted); agents run in-process, isolated by
+  convention (the stdio MCP server is the isolated option).
 - Not built: 3D, markup, file upload, saved searches, mobile layout, access-review campaigns.

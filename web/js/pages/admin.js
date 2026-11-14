@@ -73,7 +73,7 @@ async function overview(ctx) {
 
   const reviews = card("Access reviews due", o.review_due.length ? h("div.stack-sm", {}, o.review_due.map((p) => h("div.row", {},
     h("a", { href: link("/admin/people", { p }) }, person(p)), h("span.spacer"),
-    button("Attest", { size: "sm", title: "Record that this person's access was reviewed and is still right",
+    p === ctx.state.me.principal ? h("span.small.muted", {}, "another admin reviews your access") : button("Attest", { size: "sm", title: "Record that this person's access was reviewed and is still right",
       onclick: () => request(ctx, [{ op: "attest", principal: p, note: "periodic review" }], "periodic access review") }))))
     : empty("Every active principal was reviewed in the last 90 days."), { count: o.review_due.length,
     foot: h("span.muted", {}, "Review every 90 days (SOX / ISO 27001 A.5.18 practice). Dormant: no commit or signature in 90 days.") });
@@ -181,7 +181,7 @@ function personPanel(ctx, p, d) {
           [{ op: "unassign_role", subject: p.principal, role: r }], { ok: "Remove" }) }))),
         Object.keys(p.via_groups).map((g) => h("div.row", {}, tag(g), h("span.spacer"), button("Leave group", { size: "sm", kind: "ghost", onclick: () => reasonDialog(ctx, `Remove ${who(p.principal)} from ${g}`, "Removals apply at once and are logged.",
           [{ op: "remove_member", group: g, principal: p.principal }], { ok: "Remove" }) })))) : null,
-      h("div.row", {}, button("Attest access", { onclick: () => request(ctx, [{ op: "attest", principal: p.principal, note: "reviewed" }], "access review") }), h("span.spacer"),
+      h("div.row", {}, p.principal === ctx.state.me.principal ? null : button("Attest access", { onclick: () => request(ctx, [{ op: "attest", principal: p.principal, note: "reviewed" }], "access review") }), h("span.spacer"),
         button("Disable", { kind: "danger", onclick: () => reasonDialog(ctx, `Disable ${who(p.principal)}`,
           "Disabling applies at once. The engine refuses this person's reads, drafts, signatures and commits from the next decision on, including change sets already drafted. It cannot be undone; ids are never reused.",
           [{ op: "disable", principal: p.principal }], { ok: "Disable", danger: true }) })))));

@@ -58,6 +58,9 @@ const TONES = {
   CONDITIONAL: "info", not_applicable: "neutral", cancelled: "neutral", Abandoned: "neutral", expired: "neutral",
   warning: "warn", Stale: "warn", Conflicted: "warn", overdue: "bad",
   unsatisfied: "bad", Rejected: "bad", Denied: "bad", DENIED: "bad", revoked: "bad", rejected: "bad",
+  // agent runs (agenthost): derived from the run's activity stream
+  queued: "neutral", running: "info", waiting_review: "warn", handed_back: "warn", stopped: "neutral",
+  failed: "bad", interrupted: "warn",
 };
 
 export function tone(state) {
@@ -66,7 +69,8 @@ export function tone(state) {
 
 export function stateLabel(state) {
   const labels = { UnderReview: "Under review", not_applicable: "Not applicable", ALLOWED: "Allowed",
-    CONDITIONAL: "Needs approval", DENIED: "Not allowed" };
+    CONDITIONAL: "Needs approval", DENIED: "Not allowed", waiting_review: "Waiting for signatures",
+    handed_back: "Handed back", running: "Working" };
   if (labels[state]) return labels[state];
   if (!state) return "";
   return String(state).charAt(0).toUpperCase() + String(state).slice(1).replace(/_/g, " ");

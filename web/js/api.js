@@ -10,7 +10,13 @@ export class ApiError extends Error {
   }
 }
 
+// "As of" mode is read-only (docs/16 §3.7): no page may write while the record is shown as it was.
+let readOnly = null;
+export function setReadOnly(asOf) { readOnly = asOf || null; }
+
 async function request(method, path, body) {
+  if (readOnly && method !== "GET" && !path.startsWith("/api/session"))
+    throw new ApiError(409, { status: "ReadOnly", message: `You are viewing the record as of ${readOnly}: return to now to make changes` });
   const opts = { method, headers: { Accept: "application/json" }, credentials: "same-origin" };
   if (method !== "GET") {
     opts.headers["X-Workbench"] = "1";
@@ -23,6 +29,10 @@ async function request(method, path, body) {
     data = await res.json();
   } catch {
     data = null;
+  }
+  if (res.status === 401 && !path.startsWith("/api/session")) {
+    window.location.hash = "";                     // the session ended (server restart, account disabled)
+    window.location.reload();
   }
   if (!res.ok) throw new ApiError(res.status, data);
   return data;

@@ -4,9 +4,15 @@ import { post } from "./api.js";
 import { toast, errorText } from "./ui.js";
 
 export async function quickChange(ctx, { purpose, change, intents }) {
+  let cs = null;
   try {
-    const { change_set: cs } = await post("/api/changesets", { purpose, change });
-    for (const [intent, params] of intents) await post(`/api/changesets/${cs}/intents`, { intent, params });
+    ({ change_set: cs } = await post("/api/changesets", { purpose, change }));
+    try {
+      for (const [intent, params] of intents) await post(`/api/changesets/${cs}/intents`, { intent, params });
+    } catch (e) {                                  // a refused step leaves no empty draft behind
+      await post(`/api/changesets/${cs}/abandon`).catch(() => {});
+      throw e;
+    }
     const dr = await post(`/api/changesets/${cs}/dry-run`);
     if (dr.state !== "Proposed") {
       toast("The check found problems: see the change set", "bad");

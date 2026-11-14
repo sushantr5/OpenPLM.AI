@@ -255,5 +255,51 @@ class WritesTest(ApiTestCase):
         self.assertEqual(Client(self.port).post("/api/session", {"principal": "human:b.kumar"})[0], 403)
 
 
+
+class AgentWorkflowApiTest(ApiTestCase):
+    """Delegate plant B's ECN-201 work to an agent, watch it, sign its change set as plant B's authority."""
+
+    def wait(self, c, run, states, tries=200):
+        import time
+        for _ in range(tries):
+            out = c.get(f"/api/agents/runs/{run}")[1]
+            if out["state"] in states:
+                return out
+            time.sleep(0.05)
+        self.fail(f"run stayed {out['state']}")
+
+    def test_delegate_watch_sign_and_close(self):
+        planner, signer, other = self.client("human:b.kumar"), self.client("human:b.weber"), self.client("human:e.mueller")
+        work = next(w for w in planner.get("/api/work")[1] if "manufacturing@B" in w["task"])
+        self.assertEqual(other.get(f"/api/work/{work['id']}/delegation")[0], 403)          # not their team
+        opts = planner.get(f"/api/work/{work['id']}/delegation")[1]
+        self.assertEqual([a["agent"] for a in opts["agents"]], ["agent:mbom-planner#44"])
+        self.assertEqual(opts["scope"], {"root": "A-10", "view": "manufacturing@B"})
+        self.assertEqual(planner.post(f"/api/work/{work['id']}/delegate", {"agent": "agent:mbom-planner#44",
+                                                                          "intents": []})[0], 400)
+        status, run, _ = planner.post(f"/api/work/{work['id']}/delegate", {
+            "agent": "agent:mbom-planner#44", "intents": opts["suggested"], "planner": "builtin"})
+        self.assertEqual(status, 200, run)
+        out = self.wait(planner, run["id"], {"waiting_review", "failed", "handed_back"})
+        self.assertEqual(out["state"], "waiting_review", out["events"][-3:])
+        self.assertEqual(out["visibility"], "full")
+        self.assertEqual(other.get(f"/api/agents/runs/{run['id']}")[0], 404)               # not theirs to watch
+        self.assertEqual(other.post(f"/api/agents/runs/{run['id']}/stop", {})[0], 404)
+        cs = out["change_set"]
+        review = signer.get(f"/api/changesets/{cs}")[1]
+        note = review["agent_run"]
+        self.assertEqual((note["agent"], note["run_visible"], note["boundaries"]), ("agent:mbom-planner#44", False, []))
+        self.assertTrue(all(c["ok"] for c in note["checks"]))
+        self.assertNotIn("summary", note["handback"])            # the agent's own words only for readers of the run
+        status, signed, _ = signer.post(f"/api/changesets/{cs}/approve", {"confirm": True, "expect": review["bound"]})
+        self.assertEqual((status, signed["state"]), (200, "Approved"))
+        done = self.wait(planner, run["id"], {"done", "failed", "handed_back"})
+        self.assertEqual(done["state"], "done", done["events"][-4:])
+        rows = {w["id"]: w for w in planner.get("/api/work?closed=1")[1]}
+        self.assertEqual((rows[work["id"]]["state"], rows[work["id"]]["run"]["id"]), ("done", run["id"]))
+        admin = self.client("human:admin1").get(f"/api/agents/runs/{run['id']}")[1]
+        self.assertEqual(admin["visibility"], "meta")
+        self.assertFalse(any("text" in e or "result" in e for e in admin["events"]))
+
 if __name__ == "__main__":
     unittest.main()

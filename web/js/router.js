@@ -16,6 +16,7 @@ const ROUTES = [
   ["release", /^\/releases\/(?<tag>[^/]+)$/],
   ["compare", /^\/compare$/],
   ["agents", /^\/agents$/],
+  ["run", /^\/runs\/(?<id>run:[0-9a-f]+)$/],
   ["admin", /^\/admin(?:\/(?<section>[a-z-]+))?$/],
   ["activity", /^\/activity$/],
 ];

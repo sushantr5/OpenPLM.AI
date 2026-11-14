@@ -46,9 +46,9 @@ export async function render(ctx) {
     const blocked = n.guards.some((g) => g.status === "unsatisfied");
     const go = readOnly ? null : n.pending_change_set
       ? h("a.btn", { href: link("/changesets/" + n.pending_change_set) }, "Open pending transition")
-      : button(n.forward ? `${cap(n.transition)} →` : cap(n.transition), { kind: n.forward && !blocked ? "primary" : "", disabled: blocked,
+      : button(n.forward ? `${cap(n.transition)} →` : `${cap(n.transition)} change…`, { kind: n.forward && !blocked ? "primary" : "", disabled: blocked,
         title: blocked ? "A guard is not satisfied: see the list" : `Move to ${n.to}`,
-        onclick: () => quickChange(ctx, { purpose: `${s.number}: ${n.transition}`, change: s.number, intents: [["advance_change", { change: s.number, transition: n.transition }]] }).then((o) => o.committed && reload()).catch(() => {}) });
+        onclick: () => confirmTransition(s, n, () => quickChange(ctx, { purpose: `${s.number}: ${n.transition}`, change: s.number, intents: [["advance_change", { change: s.number, transition: n.transition }]] }).then((o) => o.committed && reload()).catch(() => {})) });
     return h("div.stack-sm", {}, h("div.row", {}, h("h3", {}, `${cap(n.transition)} → ${n.to}`), n.forward ? tag("next", "info") : null, h("span.spacer"), go),
       requirements(items.length ? items : [{ name: "No guards", tone: "good", status: "satisfied", why: [] }]));
   });
@@ -127,4 +127,13 @@ function classifyDialog(ctx, s, reload) {
     actions: [button("Cancel", { onclick: () => d.close() }), button("Classify", { kind: "primary", onclick: async () => {
       try { const o = await quickChange(ctx, { purpose: `${s.number}: classify`, intents: [["set_attributes", { entity: s.number, assertions: { classification: cls.value, track: track.value } }]] }); d.close(); if (o.committed) reload(); } catch { /* toast */ }
     } })] });
+}
+
+// A transition is a change to the record (and a backward one is hard to undo): say what it does before drafting it.
+function confirmTransition(s, n, go) {
+  const d = dialog({ title: `${n.forward ? cap(n.transition) : cap(n.transition) + " " + s.number}?`,
+    intro: n.forward ? `Moves ${s.number} to ${n.to}. The engine checks every guard again and asks for the signatures it needs.`
+      : `Moves ${s.number} to ${n.to}. This is not the next step of the change; it needs the signatures listed and is recorded on the change for good.`,
+    body: h("div", {}, `${s.number} · ${s.title}`),
+    actions: [button("Keep it as it is", { onclick: () => d.close() }), button(`${cap(n.transition)} → ${n.to}`, { kind: n.forward ? "primary" : "danger", onclick: () => { d.close(); go(); } })] });
 }
