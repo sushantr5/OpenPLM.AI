@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """ECN-201 across two plants (demo/change_process.py) as a regression test: an agent-drafted impact analysis, a
 supersede refused before the decision, a board disposition with a dissent, per-plant work, an overdue plant
 escalated to the coordinator, the join committed by the driver, and a sealed change record."""

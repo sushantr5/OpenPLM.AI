@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Item page (object page): identity header with configuration context, tabs, and actions offered by the engine's own
 // discovery. Every change starts a change set; nothing is edited in place.
 import { h, mount } from "../dom.js";

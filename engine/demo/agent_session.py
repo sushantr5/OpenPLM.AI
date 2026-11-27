@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Replayable version of the live agent session recorded in demo/session_live.jsonl / demo/TRANSCRIPT.md.
 
 The live session was performed by an AI agent (Claude, acting as agent:mbom-planner#42) issuing MCP tool

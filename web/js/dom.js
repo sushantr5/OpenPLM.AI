@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Element builder. Text is always set as text (never parsed as HTML), so engine data cannot inject markup.
 //   h("a.link", { href: "#/items/A-10", onclick }, "A-10", h("span.badge", {}, "ITAR"))
 

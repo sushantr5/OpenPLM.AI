@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Workbench API end to end: a real server on a free port over a demonstration record built through the engine.
 
 Run from the repository root:  python -m unittest discover -s tests -p "test_*.py"

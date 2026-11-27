@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Regression tests for the independent review of docs/11 and docs/12 code (findings R1–R15).
 
 Each test reproduces a confirmed defect from the review and checks that it stays fixed.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Deterministic policy decision point (PDP).
 
 Layers modelled (04 §3): L1 relationships (Directory.has), L2 policy rules below (lifecycle-independent

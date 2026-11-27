@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Command line: build a demonstration record, or serve the workbench.
 
   python -m workbench demo  [--db data/workbench.db] [--engine PATH]

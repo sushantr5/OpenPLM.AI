@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """UC-1 object creation, UC-7 schema extension, extensible types, schema interpretability (INV-01, 18, 19)."""
 import unittest
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Declarative forms for the engine's intents. A form only shapes parameters; the engine validates, authorizes
 // and computes obligations when the intent is drafted into a change set.
 import { h } from "./dom.js";

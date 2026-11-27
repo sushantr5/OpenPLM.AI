@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """The two-plant engineering flow (demo/two_plants.py) as a regression test: EBOM with part and BOM-line
 properties, a data gate, two differently structured plant MBOMs, ECN purposes and a later supersede."""
 import os

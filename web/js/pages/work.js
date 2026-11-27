@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Work queue for my teams: items from reactions, the change driver and escalations. Completing an item records who
 // did it; it never changes the record by itself.
 import { h, mount } from "../dom.js";

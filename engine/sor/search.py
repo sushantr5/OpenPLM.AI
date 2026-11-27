@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Search at scale (docs/13): a permission-aware search index derived from the record, quick search, property
 filters, facets, and saved queries (shared = governed configuration, personal = per user).
 

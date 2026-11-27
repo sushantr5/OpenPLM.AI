@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """ECN-201 across two plants: a multi-step change process without a workflow engine (docs/15 §4).
 
 P-200 replaces P-100 in A-10 for builds from 2027-07-01, in engineering and in plants A and B.

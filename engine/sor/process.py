@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Work queue for declared reactions (docs/12 §4): a durable to-do list fed by WorkRequested outbox events.
 
 The kernel writes WorkRequested events in the commit transaction; this consumer turns them into work items,

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Ordered admission with conflict-aware parallel execution (05 §6.3, ADR-038).
 
 The scheduler admits change sets in FIFO order. A change set may start only if its key set (computed at

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """CAD tools for agent runs: a typed MCP surface over the CAD worker, executed by the agent host (docs/18 §6).
 
 The agent sees these beside the engine's tools, through the same bridge, under the same run: every call lands in the

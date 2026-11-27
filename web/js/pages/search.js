@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Search: a list report over items the reader may see. Hidden items never appear, not even as a count.
 import { h } from "../dom.js";
 import { get } from "../api.js";

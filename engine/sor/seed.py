@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Shared seed dataset (docs/07_REFERENCE_USE_CASES.md §0), loaded through the kernel's own commit path.
 
 The bootstrap service principal may commit only while the bootstrap window is open; seed() closes it.

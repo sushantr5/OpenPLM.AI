@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Configurations over time on the seed actuator A-10 (doc: docs/14_CONFIGURATIONS_OVER_TIME.md).
 
 2027-01-15  seed: A-10 released (H-100, S-3, P-100 x2, F-8 x12, ITAR sensor S-7)

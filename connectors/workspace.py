@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """A designer's CAD workspace, checked out from and checked in to the system of record (docs/18 §8).
 
 CAD-neutral. A CAD tool's connector supplies a session object that knows its own documents:

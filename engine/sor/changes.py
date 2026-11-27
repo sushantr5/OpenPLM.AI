@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Multi-step change processes (docs/15): change objects, declared stage models, change-scoped authorization, a
 driver without authority, a status read model and a sealed change record.
 

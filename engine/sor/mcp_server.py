@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """MCP-compatible stdio tool server: the agent-facing surface of the SoR (06 §5).
 
 JSON-RPC 2.0, newline-delimited messages on stdin/stdout. Implements initialize / server/discover,

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Engineering kernel and commit authority (Option A).
 
 SQLite gives serializable execution (one writer at a time via BEGIN IMMEDIATE), which stands in for

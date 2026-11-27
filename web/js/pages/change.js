@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // A change (ECN): the stage path, what the next transition still needs (each guard named), lines with their status per
 // view, evidence, the timeline of transitions with signatures and dissent, work items and the sealed record.
 import { h, mount } from "../dom.js";

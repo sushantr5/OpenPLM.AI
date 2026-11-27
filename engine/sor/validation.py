@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Invariant registry (05 §5). Deterministic rules evaluated on the post-state of a change set.
 
 Each rule declares id, version, class and coordination class. The kernel runs every rule at commit

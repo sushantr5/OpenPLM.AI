@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Configurations over time (doc 14): date effectivity, reads as of a date, and BOM compare between configurations.
 
 The seed is committed on 2027-01-15 08:00 UTC (the test clock). Tests move the clock forward to make later commits,

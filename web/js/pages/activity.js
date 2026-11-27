@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Activity: recent commits the reader may see (every touched item visible, or the reader acted).
 import { h } from "../dom.js";
 import { get } from "../api.js";

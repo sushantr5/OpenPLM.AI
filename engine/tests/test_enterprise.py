@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Everyday enterprise capabilities (docs/11): files, document review, CAD leases and sync, reports, exports."""
 import hashlib
 import io

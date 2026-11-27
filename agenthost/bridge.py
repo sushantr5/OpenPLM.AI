@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """MCP stdio server that Claude Code starts for one agent run, and forwards every call to the agent host.
 
 The process holds no authority: no capability token, no engine. It speaks MCP (JSON-RPC over stdin/stdout) to Claude

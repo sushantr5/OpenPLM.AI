@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """UC-5 supplier access and agent-governance properties (INV-12/13/14/15/17/20; T-SEC-*)."""
 import unittest
 

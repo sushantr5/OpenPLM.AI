@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Schema registry: types, facets, properties and relationship types held as versioned data.
 
 Schema changes are change sets built from a closed operator algebra (03 Q10). Each operator has a

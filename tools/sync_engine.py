@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Copy the engine into this repository's `engine/` folder, or check that the copy is current.
 
 The engine is developed in the research workspace (`../System of Record/prototype`). `engine/` is a snapshot of it,

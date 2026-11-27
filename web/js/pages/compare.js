@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Compare one structure under two configuration contexts (e.g. last year vs today), under the reader's permissions.
 import { h, mount } from "../dom.js";
 import { get } from "../api.js";

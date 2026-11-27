@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """JSON API of the workbench: one route per engine read or write, always as the signed-in principal.
 
 Routes map one to one onto engine calls (kernel, workspace, changes, compare, search, process, admin). The

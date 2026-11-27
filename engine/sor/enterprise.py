@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Everyday enterprise capabilities on the kernel primitives (docs/11_ENTERPRISE_CAPABILITIES.md).
 
 Content-addressed files, CAD leases, reproducible reports and audited exports. Authority never lives

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Run a short change set from a page action: open, add steps, check; commit straight away when the engine needs
 // no signature, otherwise submit it and open the change set page so the signers can be seen.
 import { post } from "./api.js";

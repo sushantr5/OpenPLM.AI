@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Governed directory administration (docs/16 §5): four eyes for grants, immediate removals, disabled-not-deleted
 accounts, ids never reused, a hash-chained directory log, access reviews and separation-of-duties flags."""
 import unittest

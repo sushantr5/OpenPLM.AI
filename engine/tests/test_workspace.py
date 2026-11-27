@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Principal-facing work views for a user interface (docs/16): inbox, drafts, the reviewer's view of what they sign,
 record lists, team work and the capability kill switch. All of them mediated like the kernel's own reads."""
 import unittest

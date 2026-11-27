@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Integration edge (05 §10): outbox relay, simulated ERP adapter, reconciliation.
 
 SoR truth is never gated on ERP availability: readiness is a pre-commit obligation with a validity window,

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Parameters of the typed intents, as an agent (or a form) needs them (docs/17 §9).
 
 A real agent run showed the gap: an agent could not learn what `derive_mbom` takes, and a missing parameter surfaced as

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Governed directory administration for a user-management dashboard (docs/16 §5).
 
 The kernel's `update_directory` is an unguarded bootstrap API. This module is the governed path a UI uses:

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """The built-in planner: deterministic, no AI. It does one kind of work, a plant MBOM for a change's implementation
 item, and decides every step from what the engine returns (the change, the released EBOM, the plant's rules), so it
 can be run, tested and replayed without a model. It uses the same tools and limits as any agent.

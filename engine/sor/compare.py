@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Compare one structure under two configuration contexts, e.g. "as built last year" vs "today" (doc 14).
 
 Each side is a full configuration context: view, selection (WORKING / RELEASED), unit and/or date effectivity,

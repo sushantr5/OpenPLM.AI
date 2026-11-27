@@ -1,6 +1,7 @@
 # OpenPLM.AI
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Commercial license available](https://img.shields.io/badge/commercial%20license-available-green.svg)](COMMERCIAL.md)
 
 An agent-native **PLM system of record**. AI agents do real engineering work in it: they analyse changes, derive plant
 bills of materials and change CAD models. Every change an agent drafts is signed by a person with authority, and the
@@ -98,8 +99,9 @@ agenthost/   agent runs, planners, MCP bridge, CAD tools and adapters
 connectors/  CAD-neutral workspace, workbench client, FreeCAD panel
 cad/         the FreeCAD demo assembly (models, STEP files, previews)
 tests/       workbench and agent-host tests
-tools/       sync_engine.py
+tools/       sync_engine.py, add_license_headers.py
 docs/        WORKBENCH.md, screenshots/
+LICENSE      AGPL-3.0 · COMMERCIAL.md, CONTRIBUTING.md, CLA.md: commercial license and contributions
 ```
 
 The engine is developed in a separate research workspace; `engine/` is a snapshot of it. `python tools/sync_engine.py`
@@ -115,5 +117,16 @@ workspace if it sits beside this repository, else `engine/`.
 - Not built: 3D viewing, markup, saved searches, mobile layout, access-review campaigns.
 
 ## License
-[MIT](LICENSE). FreeCAD, the Claude Code CLI and the Anthropic SDK are optional external tools with their own
-licenses; none of them is included in this repository.
+OpenPLM.AI is **dual-licensed**:
+- **Open source:** the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Use it, change it and share
+  it freely. If you run a modified version for users over a network or distribute it, you must offer those users your
+  version's complete source code under the same license.
+- **Commercial:** for building OpenPLM.AI into proprietary products or services without the AGPL's obligations, a
+  commercial license is available from the copyright holder. See [COMMERCIAL.md](COMMERCIAL.md).
+
+Contributions need the [contributor license agreement](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md).
+Every source file carries an `SPDX-License-Identifier: AGPL-3.0-only` header (`tools/add_license_headers.py --check`).
+
+Copyright © 2026 Sushant Raut. "OpenPLM.AI" is the project's name and is not licensed for use as a trademark.
+FreeCAD, the Claude Code CLI and the Anthropic SDK are optional external tools with their own licenses; none of them
+is included in this repository.

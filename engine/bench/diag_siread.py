@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Diagnostic: which relations does one commit transaction predicate-lock (SIRead) under SSI?
 
 Usage: python bench/diag_siread.py [W1|W2|W4] [ballast_rows]

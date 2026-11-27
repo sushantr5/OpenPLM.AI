@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Hash router: #/items/A-10?tab=structure -> { name: "item", params: { ref: "A-10" }, query: { tab: "structure" } }.
 // Pure parsing (no DOM) so it can be unit-tested.
 

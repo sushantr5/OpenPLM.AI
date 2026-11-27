@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """The demo's CAD-managed assembly (docs/18 in the research workspace): ASM-500 with four parts, every one holding its
 native FreeCAD model, a STEP and a preview rendition, all in the system of record's vault.
 

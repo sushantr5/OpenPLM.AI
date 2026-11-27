@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """The FreeCAD adapter (reference implementation of agenthost.cad.CadAdapter).
 
 FreeCAD runs headless (`freecadcmd`), one fresh process per operation, with adapters/freecad_worker.py: the request

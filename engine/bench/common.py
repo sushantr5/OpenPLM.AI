@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Shared benchmark utilities: targets (SQLite file / PostgreSQL schema), workload setup, statistics."""
 import math
 import os

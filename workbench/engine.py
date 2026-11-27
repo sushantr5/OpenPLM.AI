@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Locate and load the system-of-record engine.
 
 The engine is developed in the research workspace; `engine/` in this repository is a snapshot of it

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // A release: its identity, Merkle root and the released structure (resolved under the reader's permissions).
 import { h } from "../dom.js";
 import { get, enc } from "../api.js";

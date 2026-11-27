@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Generate tables (Markdown) and charts (PNG) for experiments E1 and E2 from bench/results/*.jsonl.
 
 Charts follow the dataviz reference palette in fixed slot order (validated with validate_palette.js):

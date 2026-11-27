@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Agent host: runs agents on delegated work items through the engine's MCP surface (docs/17 in the research workspace).
 
 The host sits outside the system of record's trust boundary. A run holds one capability token and reaches the engine

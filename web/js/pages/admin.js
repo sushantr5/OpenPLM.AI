@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // User management dashboard (docs/16 §5). Every change is a request: grants wait for a second admin, removals apply at
 // once, accounts are disabled (never deleted), and every applied operation lands in a hash-chained directory log.
 import { h, mount } from "../dom.js";

@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Shell: sign-in gate, navigation, global search, the "as of" mode, theme, and routing to pages.
 import { h, mount, clear } from "./dom.js";
 import { get, post, del, enc, setReadOnly } from "./api.js";
 import { parse, link, itemLink } from "./router.js";
 import { who } from "./format.js";
-import { avatar, button, toast, errorText, loading, notice } from "./ui.js";
+import { avatar, button, toast, errorText, loading, notice, legalNotice } from "./ui.js";
 
 const PAGES = {
   home: () => import("./pages/home.js"),
@@ -119,6 +121,7 @@ function renderNav(active) {
         n ? h("span.count", { class: countKey === "inbox" || countKey === "late" ? "hot" : "", title: countTitle(countKey, n) }, String(n)) : null));
     }
   }
+  navEl.append(legalNotice());
 }
 
 function countTitle(key, n) {

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Ordered admission (ADR-038): scheduler semantics and concurrent commits through the CommitAuthority."""
 import unittest
 

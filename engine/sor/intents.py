@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Intent catalog: typed engineering operations (03 Q12).
 
 Each intent executes against a View (base snapshot + overlay of earlier intents in the change set) and

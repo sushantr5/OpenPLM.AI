@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Storage backends for the kernel: SQLite (default, stdlib) and PostgreSQL (optional, psycopg 3).
 
 The kernel issues portable SQL with `?` placeholders and standard UPSERT syntax (`ON CONFLICT … DO …`,

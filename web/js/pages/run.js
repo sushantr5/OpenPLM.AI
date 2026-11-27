@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // One agent run: what was delegated (frozen at delegation), the agent's activity stream, its hand-back checked against
 // the record, and what the delegator may do (stop, instruct, revoke). The stream is the agent's account; the record
 // is the truth. The page follows a live run by polling.

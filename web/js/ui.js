@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Shared components. Every one builds DOM with h(), so engine data is always text, never markup.
 import { h, mount } from "./dom.js";
 import { tone, stateLabel, who, initials, relative, dateTime } from "./format.js";
@@ -337,4 +339,15 @@ export function loading(text = "Loading…") {
 
 export function setContent(el, ...children) {
   return mount(el, ...children);
+}
+
+// The license notice (AGPL-3.0 §5(d), §13): who holds the copyright, that there is no warranty, and where the source is.
+// A modified version offered to users over a network must point this link at its own source.
+export const SOURCE_URL = "https://github.com/sushantr5/OpenPLM.AI";
+export function legalNotice() {
+  const ext = { target: "_blank", rel: "noopener noreferrer" };
+  return h("div.legal", {}, "OpenPLM.AI © 2026 Sushant Raut. Free software under the ",
+    h("a", { href: SOURCE_URL + "/blob/main/LICENSE", ...ext }, "GNU AGPL-3.0"), ", with no warranty. ",
+    h("a", { href: SOURCE_URL, ...ext }, "Source code"), " · ",
+    h("a", { href: SOURCE_URL + "/blob/main/COMMERCIAL.md", ...ext }, "Commercial license"));
 }

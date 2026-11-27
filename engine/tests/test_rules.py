@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Business rules, reactions and cross-team process steps (docs/12): derivations, work items, gates, facets."""
 import unittest
 

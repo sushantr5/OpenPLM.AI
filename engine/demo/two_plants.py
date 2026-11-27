@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Two-plant engineering flow, end to end (walkthrough: demo/TWO_PLANT_WALKTHROUGH.md).
 
 ECN-101  new actuator A-20: parts with part properties, an EBOM with BOM-line properties, a release that a data

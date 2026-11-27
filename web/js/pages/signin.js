@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Development sign-in: choose a person from the directory. There is no authentication in the workbench; the
 // engine still decides everything that person may read, draft, sign or commit.
 import { h } from "../dom.js";
 import { get, post } from "../api.js";
 import { who, qualification } from "../format.js";
-import { avatar, notice, tag, toast, errorText } from "../ui.js";
+import { avatar, notice, tag, toast, errorText, legalNotice } from "../ui.js";
 
 const PERSONAS = {
   "human:e.mueller": "Design engineer (non-US)", "human:r.chen": "Design authority", "human:j.ortiz": "Plant A planner",
@@ -27,5 +29,6 @@ export async function render({ onSignedIn }) {
       avatar(p.principal, true),
       h("div", {}, h("strong", {}, who(p.principal)), p.disabled ? tag("disabled", "bad") : null,
         h("div.roles", {}, PERSONAS[p.principal] || p.roles.join(", ") || "no roles"),
-        h("div.roles", {}, p.org !== "org:acme" ? p.org.replace("org:", "") : p.teams.map((t) => t.split(":")[1]).join(", ")))))));
+        h("div.roles", {}, p.org !== "org:acme" ? p.org.replace("org:", "") : p.teams.map((t) => t.split(":")[1]).join(", ")))))),
+    legalNotice());
 }

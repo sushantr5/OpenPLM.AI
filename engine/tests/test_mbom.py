@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """UC-3 EBOM → Plant A MBOM: plant scope, release-only references, accountability, delegation (INV-07/14/18)."""
 import unittest
 

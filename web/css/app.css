@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md. */
 /* OpenPLM.AI workbench — design tokens, layout and components. No external fonts or assets (CSP: self only). */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -106,6 +108,9 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; color: var(--text-2); font-weight: 500; }
 .nav a:hover { background: var(--surface-3); text-decoration: none; color: var(--text); }
 .nav a[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+.legal { font-size: 11px; line-height: 1.5; color: var(--text-3); margin: 24px 10px 8px; }
+.legal a { color: var(--text-2); text-decoration: underline; }
+.signin .legal { margin: 24px 0 0; }
 .nav .count { margin-left: auto; font-size: 11px; font-weight: 650; background: var(--surface-3); color: var(--text-2);
   border-radius: 999px; padding: 1px 7px; min-width: 20px; text-align: center; }
 .nav .count.hot { background: var(--bad); color: #fff; }

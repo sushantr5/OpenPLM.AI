@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """UC-2 revision of released data, UC-6 release management, immutability and tamper evidence (INV-02/04/05/07/16)."""
 import unittest
 

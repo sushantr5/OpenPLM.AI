@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """The System of Record panel inside FreeCAD: the designer's connector (docs/18 §8).
 
 A dock panel in FreeCAD's window. Sign in, see your work, check an item out (the engine's edit lease; the model and,

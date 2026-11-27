@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Run an agent on a work item without the workbench, printing its activity stream.
 
   python -m agenthost work  --as human:b.kumar                       # open work items for a person's teams

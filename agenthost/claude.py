@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """The Claude planner: a model-driven agent over the same MCP tools, with the same limits as any agent.
 
 Optional: it needs the `anthropic` package and an API credential (ANTHROPIC_API_KEY, or a profile the SDK resolves).

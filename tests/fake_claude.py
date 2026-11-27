@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """A stand-in for the `claude` CLI in tests: no model, a fixed script, the same protocol.
 
 It reads the MCP configuration it is given, starts that MCP server (the bridge) exactly as Claude Code would, and plays

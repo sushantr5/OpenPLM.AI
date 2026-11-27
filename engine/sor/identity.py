@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Identity directory: principals, organizations, groups, roles, relationships, agents and contracts.
 
 Roles are named bundles of relationships (admin vocabulary); they are never assigned to agents.

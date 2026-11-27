@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // My change sets: open drafts of mine and of the agents I sponsor, and a way to start a new one.
 import { h, mount } from "../dom.js";
 import { get, post } from "../api.js";

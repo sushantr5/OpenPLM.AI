@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """A small client for the workbench API, used by CAD connectors (standard library only, so it runs inside any CAD
 tool's Python: FreeCAD, or a bridge process for NX, Creo, SOLIDWORKS...).
 

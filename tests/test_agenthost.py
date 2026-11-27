@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Agent host: delegated work runs through the engine's MCP surface, parks for human signatures, stops on request or
 when its capability is revoked, and shows its stream only to the people it works for."""
 import os

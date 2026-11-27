@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Delegating a work item to an agent (docs/17): the capability is shaped by the item, the agent works only through
 the MCP surface, it never signs, and the record (not the agent) closes the work."""
 import unittest

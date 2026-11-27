@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """Experiment E4-lite: search at scale on PostgreSQL (docs/13).
 
 Loads N synthetic parts into the same search_index table the kernel's projector maintains, builds the search

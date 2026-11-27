@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 // Home: "what is my turn", with the reason. Signatures first (occasional approvers land here), then work, drafts.
 import { h } from "../dom.js";
 import { get } from "../api.js";

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Sushant Raut and OpenPLM.AI contributors. See LICENSE and COMMERCIAL.md.
 """FreeCAD add-on entry: adds "OpenPLM.AI" to FreeCAD's Tools menu (connectors/freecad/sor_freecad.py)."""
 import FreeCADGui as Gui
 
