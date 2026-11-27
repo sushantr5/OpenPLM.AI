@@ -20,7 +20,7 @@ It is a **semantics prototype, not a product**. See `docs/08_PROTOTYPE_DESIGN.md
 cd prototype
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
-Expected: 158 tests, all passing. They exercise the eight reference use cases (`docs/07`), the brief's concurrency scenarios S1–S8 (`docs/05 §12`), and the security properties (`docs/04 §11`). No AI component is involved in any test: the system of record works without an LLM (INV-20).
+Expected: 159 tests, all passing. They exercise the eight reference use cases (`docs/07`), the brief's concurrency scenarios S1–S8 (`docs/05 §12`), and the security properties (`docs/04 §11`). No AI component is involved in any test: the system of record works without an LLM (INV-20).
 
 ## Two-plant engineering walkthrough
 ```bash
@@ -137,7 +137,7 @@ sor/
   seed.py          shared seed dataset (docs/07 §0)
   mcp_server.py    MCP-style JSON-RPC stdio tool server (agent surface)
   cli.py           command-line harness
-tests/             158 unittest tests
+tests/             159 unittest tests
 bench/             E1 (BOM resolution) and E2 (commit contention) benchmarks, report generator, results
 demo/              live agent session transcript, raw log, replay script, demo database
 ```
