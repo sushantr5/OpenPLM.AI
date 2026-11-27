@@ -222,6 +222,180 @@ class ClaudeCodeRunTest(HostCase):
         self.assertEqual([b["tool"] for b in self.kinds(run, "boundary")], ["apply_intent"])
 
 
+class CadToolsTest(HostCase):
+    """docs/18 §6: CAD-neutral tools in an agent run, executed by the host through the configured adapter (FreeCAD
+    here). Skipped where no CAD tool is installed."""
+
+    DESIGN = "agent:design-asst#1"
+
+    def setUp(self):
+        from agenthost import cad
+        if not cad.available():
+            self.skipTest("no CAD tool (FreeCAD) installed")
+        super().setUp()
+        self.work = next(w for w in WorkQueue(self.k).items(team="group:design-x")
+                         if w["state"] == "open" and "P-502" in w["task"])
+
+    def delegate(self, body):
+        self.host.planners["scripted"] = Scripted(body)
+        return self.settle(self.host.delegate("human:e.mueller", self.work["id"], self.DESIGN,
+                                              ["update_file", "accept_extracted_properties", "set_attributes", "release"],
+                                              planner="scripted"))
+
+    def native(self, pn):
+        from sor import enterprise as EN
+        v = self.k.view()
+        return next(r for r in EN.representations_of(v, v.find_by_pn(pn)) if r["role"] == "native")
+
+    def test_an_agent_changes_a_model_and_checks_it_in_through_the_engine(self):
+        from sor import enterprise as EN
+        from sor.errors import Denied
+        rep, seen = self.native("P-502"), {}
+        k, lock = self.k, self.lock
+
+        def body(ctx):
+            out = yield Call("cad_checkout", {"representation": rep["id"]})
+            seen["checkout"] = out.data
+            with lock:                                   # nobody else may check the model out meanwhile
+                try:
+                    EN.acquire_lease(k, "human:e.mueller", rep["id"])
+                    seen["second_lease"] = "granted"
+                except Denied:
+                    seen["second_lease"] = "denied"
+            seen["escape"] = (yield Call("cad_model", {"file": "../P-502.FCStd"})).ok
+            seen["unknown"] = (yield Call("cad_set_parameters", {"file": "P-502.FCStd", "parameters": {"Nope": 1}})).data
+            model = yield Call("cad_set_parameters", {"file": "P-502.FCStd", "parameters": {"HoleDia": 9.0}})
+            png = yield Call("cad_preview", {"file": "P-502.FCStd"})
+            step = yield Call("cad_export_step", {"file": "P-502.FCStd"})
+            hashes = {}
+            for f in ("P-502.FCStd", png["file"], step["file"]):
+                hashes[f] = (yield Call("cad_upload", {"file": f}))["content_hash"]
+            cs = (yield Call("open_change_set", {"purpose": "ECN-205 M8 hole", "change": "ECN-205"}))["change_set"]
+            reps = {r["format"]: r for r in EN.representations_of(k.view(), k.view().find_by_pn("P-502"))}
+            new = hashes["P-502.FCStd"]
+            for intent, params in (
+                    ("update_file", {"representation": rep["id"], "content_hash": new}),
+                    ("update_file", {"representation": reps["png"]["id"], "content_hash": hashes[png["file"]],
+                                     "derived_from": [new], "recipe": png["recipe"]}),
+                    ("update_file", {"representation": reps["step"]["id"], "content_hash": hashes[step["file"]],
+                                     "derived_from": [new], "recipe": step["recipe"]}),
+                    ("accept_extracted_properties", {"definition": "P-502", "derived_from": new,
+                                                     "tool": png["recipe"].split()[0],
+                                                     "properties": {"mass": {"value": model["mass_kg"], "unit": "kg"}}}),
+                    ("release", {"definition": "P-502"})):
+                yield Call("apply_intent", {"change_set": cs, "intent": intent, "params": params})
+            seen["dry"] = (yield Call("dry_run", {"change_set": cs}))["state"]
+            seen["mass"] = model["mass_kg"]
+            yield Call("submit_for_review", {"change_set": cs})
+            yield HandBack("submitted", "hole 9 mm", cs)
+            yield Wait(cs)
+            yield Call("commit_change_set", {"change_set": cs})
+            yield HandBack("committed", "rev B", cs)
+        run = self.delegate(body)
+        self.assertEqual(seen["checkout"]["file"], "P-502.FCStd")
+        self.assertEqual(seen["checkout"]["attribute_drift"], {})                 # model attributes match the record
+        self.assertEqual(seen["second_lease"], "denied")
+        self.assertFalse(seen["escape"])                                           # no paths outside the workspace
+        self.assertIn("unknown parameters", seen["unknown"]["message"])
+        self.assertEqual(seen["dry"], "Proposed")
+        self.assertLess(seen["mass"], 0.03396)                                    # a bigger hole, less aluminium
+        self.assertEqual(run.state, "waiting_review")
+        with self.lock:
+            self.k.approve(run.change_set, "human:r.chen")
+        self.host.tick()
+        self.settle(run)
+        self.assertEqual(self.k._load_cs(run.change_set)["state"], "Committed")
+        rel = self.k.release_row("P-502:engineering:B")
+        files = {r["format"]: r["content_hash"] for r in rel["manifest"]["nodes"][rel["definition"]]["representations"]}
+        self.assertNotEqual(files["fcstd"], rep["content_hash"])                  # rev B seals the new model
+        self.assertIsNone(EN.lease_holder(self.k, rep["id"]))                     # the run's lease went with it
+
+    def test_an_assembly_checkout_brings_its_component_files(self):
+        asm, seen = self.native("ASM-500"), {}
+
+        def body(ctx):
+            out = yield Call("cad_checkout", {"representation": asm["id"]})
+            seen["checkout"] = out.data if out.ok else out.data
+            seen["components"] = (yield Call("cad_components", {"file": "ASM-500.FCStd"})).data
+            yield HandBack("blocked", "looked only")
+        self.delegate(body)
+        self.assertEqual(seen["checkout"]["status"], "Denied")                    # ASM-500 is outside its scope
+        self.assertFalse(seen["components"].get("components"))
+
+    def test_a_failed_checkout_gives_its_lease_back(self):
+        from sor import enterprise as EN
+        from agenthost import cad, cad_tools
+        rep, seen = self.native("P-502"), {}
+
+        def broken(session, name):
+            raise cad.CadError("the model does not open")
+        original, cad_tools.CadSession._summary = cad_tools.CadSession._summary, broken
+        try:
+            def body(ctx):
+                seen["checkout"] = (yield Call("cad_checkout", {"representation": rep["id"]})).ok
+                yield HandBack("blocked", "the model does not open")
+            self.delegate(body)
+        finally:
+            cad_tools.CadSession._summary = original
+        self.assertFalse(seen["checkout"])
+        self.assertIsNone(EN.lease_holder(self.k, rep["id"]))      # the designer is not locked out for an hour
+
+    def test_a_revoked_capability_stops_the_cad_tools_at_once(self):
+        rep, seen = self.native("P-502"), {}
+        host, k, lock = self.host, self.k, self.lock
+
+        def body(ctx):
+            seen["checkout"] = (yield Call("cad_checkout", {"representation": rep["id"]})).ok
+            run = next(r for r in host.runs.values() if r.state == "running")
+            with lock:
+                k.caps.revoke(run.capability)                       # the sponsor pulls the plug mid-run
+            out = yield Call("cad_upload", {"file": "P-502.FCStd"})
+            seen["upload"] = (out.ok, out.data.get("status"))
+            yield HandBack("blocked", "revoked")
+        run = self.delegate(body)
+        self.assertTrue(seen["checkout"])
+        self.assertEqual(seen["upload"][0], False)
+        self.assertFalse(os.path.exists(run.cad.dir))               # the run's workspace is gone with it
+
+
+class CadAdapterConfinementTest(unittest.TestCase):
+    """Review of docs/18 §7: a model may only link to files beside it (no paths, no shares). Needs no FreeCAD."""
+
+    def model(self, folder, name, links):
+        import zipfile
+        xml = "<Document>" + "".join(f'<XLink file="{f}" stamp="" name="Body"/>' for f in links) + "</Document>"
+        with zipfile.ZipFile(os.path.join(folder, name), "w") as z:
+            z.writestr("Document.xml", xml)
+
+    def test_links_must_stay_beside_the_model(self):
+        from agenthost.adapters.freecad import FreeCadAdapter
+        from agenthost.cad import CadError
+        fc, folder = FreeCadAdapter(), tempfile.mkdtemp()
+        try:
+            self.model(folder, "P-1.FCStd", [])
+            self.model(folder, "ASM-1.FCStd", ["P-1.FCStd", ""])
+            fc.confine(os.path.join(folder, "ASM-1.FCStd"))           # fine: the component sits beside it
+            for bad in ("../outside/secret.FCStd", "\\\\server\\share\\x.FCStd", "C:/models/x.FCStd", "missing.FCStd"):
+                self.model(folder, "ASM-2.FCStd", ["P-1.FCStd", bad])
+                with self.assertRaises(CadError, msg=bad):
+                    fc.confine(os.path.join(folder, "ASM-2.FCStd"))
+            self.model(folder, "ASM-3.FCStd", ["ASM-4.FCStd"])        # checked through nested assemblies too
+            self.model(folder, "ASM-4.FCStd", ["../x.FCStd"])
+            with self.assertRaises(CadError):
+                fc.confine(os.path.join(folder, "ASM-3.FCStd"))
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+class ToolCallLimitTest(HostCase):
+    """The delegator sets how many tool calls a run may make (a real analyst run used up a fixed limit of 40)."""
+
+    def test_the_limit_is_set_per_delegation_and_checked(self):
+        with self.assertRaises(ValueError):
+            self.host.delegate(PLANNER, self.work["id"], AGENT, INTENTS, max_calls=0)
+        run = self.settle(self.host.delegate(PLANNER, self.work["id"], AGENT, INTENTS, max_calls=120))
+        self.assertEqual(run.brief["max_calls"], 120)
+
 # ---------------------------------------------------------------------- the Claude planner, with a scripted client
 def block(kind, **kw):
     return types.SimpleNamespace(type=kind, **kw)

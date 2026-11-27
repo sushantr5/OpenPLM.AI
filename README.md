@@ -78,6 +78,56 @@ capability; it appears in the delegation dialog once `pip install anthropic` is 
 (`ANTHROPIC_API_KEY`, or a profile the SDK resolves). Using it sends the agent's reads of the demonstration record to the
 Claude API.
 
+### Configuring agents
+Two layers (docs/17 §11 in the research workspace):
+- **Administration -> Agents** (platform admins, four eyes): agent configurations are the ceiling of intents their agents
+  may ever draft, with harness and export clearance. "Define a configuration" adds an immutable version; "Register an
+  agent" names its configuration and accountable sponsor; "Change configuration…" moves an agent to another version
+  (its old capabilities stop working); the kill switch disables it.
+- **Work -> "Delegate to an agent…"** (the accountable person): a slice of the ceiling for one work item, its write scope,
+  a budget of objects and tool calls (default 80), an expiry, the planner and instructions.
+
+## CAD integration
+Design: `../System of Record/docs/18_CAD_INTEGRATION.md`. CAD-neutral: agents get typed CAD tools (`cad_checkout`,
+`cad_model`, `cad_set_parameters`, `cad_components`, `cad_export_step`, `cad_preview`, `cad_upload`,
+`cad_cancel_checkout`), executed by the agent host through the adapter configured for the model's file format; no
+arbitrary code. FreeCAD is the reference adapter (`agenthost/adapters/freecad.py`, headless `freecadcmd`); a customer adds
+theirs by naming it in `SOR_CAD_CONFIG`:
+```json
+{"adapters": ["agenthost.adapters.freecad:FreeCadAdapter", "customer_cad.nx:NxAdapter"],
+ "attribute_map": {"part_number": "DB_PART_NO", "name": "DB_PART_NAME", "material": "MATERIAL"}}
+```
+The demo assembly **ASM-500** (P-501, P-502 ×2, P-503 ×4, F-501 ×4) is built from `cad/fixtures` (regenerate with
+`python -m agenthost.cad fixtures cad/fixtures`, needs FreeCAD): every part holds its native `.FCStd`, a STEP and a
+preview in the system of record's vault, the BOM comes from the assembly model, and the assembly model pins its
+component files. ECN-205 (P-502's hole 6.6 -> 9.0 mm) is waiting for a design agent:
+```bash
+python -m agenthost run --as human:e.mueller --work <ECN-205 work id> --agent "agent:design-asst#1" --planner claude-code   --intents update_file,accept_extracted_properties,set_attributes,release --sign-as human:r.chen
+```
+In the workbench: Work -> "Delegate to an agent..." on the P-502 item; the reviewer sees the file changes with before and
+after previews.
+
+Both plants build ASM-500: plant A by its rules (plate and brackets kitted in K-50, spacers and fasteners at station
+A-3) and plant B in one cell (station B-2). Their MBOMs are released against ASM-500 rev A, each plant has a planning
+agent (`agent:mbom-planner#45` for plant A, `#44` for plant B).
+
+### The designer's connector (FreeCAD)
+People check models out and in from inside their CAD tool through the same engine operations as agents
+(`connectors/`, docs/18 §8):
+- `connectors/workspace.py` is the CAD-neutral workflow: check-out takes the edit lease and downloads the model (an
+  assembly brings its component files read-only); check-in drafts one change set under a change (changed and new
+  models, STEP and preview renditions, masses with provenance, the assembly's references and BOM, children-first
+  releases), dry-runs and submits it; commit, after the signatures, returns the leases.
+- `connectors/freecad/` is the FreeCAD panel (an add-on: copy or link the folder into FreeCAD's `Mod` folder, then
+  Tools -> System of Record, or `import sor_freecad; sor_freecad.show("http://127.0.0.1:8765")` from FreeCAD's Python
+  console with that folder on `sys.path`).
+- Routes it uses besides the change-set routes: `POST /api/blobs` (raw upload), `POST /api/files/{rep}/lease`,
+  `POST /api/files/{rep}/lease/release`.
+
+Screens: `docs/screenshots/freecad-connector-checkin.jpg` (check-in submitted), `freecad-connector-commit.jpg` (commit, releases).
+The end-to-end video of ECN-206 (change request, FreeCAD design, engineering release, both plants' MBOMs by agents) is in
+`../System of Record/video/ecn206/`.
+
 ## How it is built
 ```
 browser (ES modules, no build)  --JSON-->  workbench/server.py + api.py  --in-process-->  engine (sor)
@@ -108,14 +158,17 @@ browser (ES modules, no build)  --JSON-->  workbench/server.py + api.py  --in-pr
 ## Tests
 ```bash
 python -m unittest discover -s tests -p "test_*.py"     # API end to end on a real server; the agent host
-node --test tests/js/format.test.mjs                     # formatting and routing helpers
+node --test tests/js/*.mjs                               # formatting and routing helpers
 ```
 
 ## Layout
 ```
 workbench/   engine.py (locate the engine), server.py (HTTP), api.py (routes), demo.py (demonstration record), __main__.py
+connectors/  client.py (workbench API client), workspace.py (CAD-neutral check-out/check-in), freecad/ (FreeCAD panel)
 agenthost/   runtime.py (runs, activity stream, checks, stop), planners.py (built-in), claude_code.py + bridge.py
-             (Claude Code), claude.py (Claude API), __main__.py
+             (Claude Code), claude.py (Claude API), cad.py (CAD-neutral core), cad_tools.py (agent CAD tools),
+             adapters/ (freecad.py + freecad_worker.py), __main__.py
+cad/         fixtures/ (the demo assembly's FreeCAD models, STEP files, previews, manifest)
 web/         index.html, css/app.css, js/ (app shell, api client, dom builder, router, components, intent forms, pages/)
 tests/       test_api.py, test_agenthost.py, fake_claude.py (stand-in CLI), js/format.test.mjs
 docs/        screenshots/

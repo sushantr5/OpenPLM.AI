@@ -135,7 +135,8 @@ def make_handler(app):
             if not raw.isdigit():
                 self.close_connection = True
                 raise HttpError(400, "InvalidRequest", "bad Content-Length")
-            if int(raw) > 1_000_000:
+            limit = 64_000_000 if urlparse(self.path).path == "/api/blobs" else 1_000_000   # CAD files are uploaded raw
+            if int(raw) > limit:
                 self.close_connection = True
                 raise HttpError(413, "TooLarge", "request body too large")
             return self.rfile.read(int(raw))
@@ -163,10 +164,19 @@ def make_handler(app):
                     principal = None
                 if not public and principal is None:
                     raise HttpError(401, "Unauthenticated", "sign in first")
-                body = json.loads(raw_body) if raw_body else {}
+                binary = (self.headers.get("Content-Type") or "").startswith("application/octet-stream")
+                body = {} if binary or not raw_body else json.loads(raw_body)
                 query = {k: v[-1] for k, v in parse_qs(url.query).items()}
                 req = Request(app, principal, token, params, query, body)
+                req.raw = raw_body if binary else None
                 result = fn(req)
+                if isinstance(result, Binary):
+                    safe = "".join(c for c in result.filename if c.isalnum() or c in "._-") or "file"
+                    inline = result.ctype in Binary.INLINE and result.ctype != "image/svg+xml"
+                    self._send(200, result.data, result.ctype if inline else "application/octet-stream", {
+                        "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; sandbox",
+                        "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="{safe}"'})
+                    return
                 self._json(200, result, req.headers)
             except HttpError as e:
                 self._json(e.status, {"status": e.code, "message": e.message, **e.details})
@@ -193,11 +203,20 @@ def make_handler(app):
     return Handler
 
 
+class Binary:
+    """A file answer (the engine decided the reader may have it). Images show inline; anything else downloads."""
+    INLINE = {"image/png", "image/jpeg", "image/svg+xml"}
+
+    def __init__(self, data, ctype, filename):
+        self.data, self.ctype, self.filename = data, ctype, filename
+
+
 class Request:
     def __init__(self, app, principal, token, params, query, body):
         self.app, self.principal, self.token = app, principal, token
         self.params, self.query, self.body = params, query, body
         self.headers = {}
+        self.raw = None                               # the bytes of an application/octet-stream upload
 
     def arg(self, name, kind=str, default=None):
         value = self.query.get(name)

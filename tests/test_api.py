@@ -166,7 +166,7 @@ class ReadsTest(ApiTestCase):
         home = eng.get("/api/home")[1]
         self.assertEqual({d["purpose"] for d in home["drafts"]},
                          {"draft spacer P-310 for A-10", "ECN-201: P-200 wall thickness 6.5 mm"})
-        self.assertEqual([c["number"] for c in home["changes"]], ["ECN-203", "ECN-202", "ECN-201"])
+        self.assertEqual([c["number"] for c in home["changes"]], ["ECN-205", "ECN-203", "ECN-202", "ECN-201"])
         self.assertEqual(eng.get("/api/search?q=S-7")[1]["rows"], [])
         self.assertEqual([r["part_number"] for r in us.get("/api/search?q=S-7")[1]["rows"]], ["S-7"])
         self.assertEqual(eng.get("/api/items/S-7")[0], 404)
@@ -307,15 +307,15 @@ class AgentRegistrationTest(ApiTestCase):
 
     def test_registering_an_agent_needs_a_second_admin(self):
         a1, a2 = self.client("human:admin1"), self.client("human:admin2")
-        op = {"op": "add_agent", "principal": "agent:mbom-planner#45", "config": "agentcfg:mbom-planner@3.1",
+        op = {"op": "add_agent", "principal": "agent:mbom-planner#46", "config": "agentcfg:mbom-planner@3.1",
               "sponsor": "human:b.kumar"}
         status, req, _ = a1.post("/api/admin/requests", {"ops": [op], "reason": "plant B planning agent"})
         self.assertEqual((status, req["state"]), (200, "pending"))
-        self.assertNotIn("agent:mbom-planner#45", [a["principal"] for a in a1.get("/api/admin/directory")[1]["agents"]])
+        self.assertNotIn("agent:mbom-planner#46", [a["principal"] for a in a1.get("/api/admin/directory")[1]["agents"]])
         self.assertEqual(a1.post(f"/api/admin/requests/{req['request']}/decide", {"decision": "approve"})[0], 403)
         self.assertEqual(a2.post(f"/api/admin/requests/{req['request']}/decide", {"decision": "approve"})[1]["state"],
                          "applied")
-        agent = next(a for a in a1.get("/api/admin/directory")[1]["agents"] if a["principal"] == "agent:mbom-planner#45")
+        agent = next(a for a in a1.get("/api/admin/directory")[1]["agents"] if a["principal"] == "agent:mbom-planner#46")
         self.assertEqual(agent["sponsor"], "human:b.kumar")
         self.assertIn("derive_mbom", agent["ceiling"])
 
@@ -330,6 +330,162 @@ class AgentRegistrationTest(ApiTestCase):
             k.close()
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+    def test_an_admin_defines_a_configuration_and_registers_an_agent_on_it(self):
+        a1, a2 = self.client("human:admin1"), self.client("human:admin2")
+        d = a1.get("/api/admin/directory")[1]
+        self.assertIn("record_change_evidence", d["intents"])
+        self.assertNotIn("schema_change", d["intents"])                   # never grantable to agents
+        ops = [{"op": "define_agent_config", "config": "agentcfg:change-analyst@1.0",
+                "ceiling": ["record_change_evidence", "add_change_line"]},
+               {"op": "add_agent", "principal": "agent:change-analyst#1", "config": "agentcfg:change-analyst@1.0",
+                "sponsor": "human:c.meyer"}]
+        status, req, _ = a1.post("/api/admin/requests", {"ops": ops, "reason": "impact analysis agent"})
+        self.assertEqual((status, req["state"]), (200, "pending"))
+        self.assertEqual(a2.post(f"/api/admin/requests/{req['request']}/decide", {"decision": "approve"})[1]["state"],
+                         "applied")
+        d = a1.get("/api/admin/directory")[1]
+        agent = next(a for a in d["agents"] if a["principal"] == "agent:change-analyst#1")
+        self.assertEqual(agent["ceiling"], ["add_change_line", "record_change_evidence"])
+        work = self.client("human:c.meyer").get("/api/work")[1]
+        item = next(w for w in work if w["task"] == "ECN-202: record impact_analysis evidence")
+        offer = self.client("human:c.meyer").get(f"/api/work/{item['id']}/delegation")[1]
+        self.assertIn("agent:change-analyst#1", [a["agent"] for a in offer["agents"]])
+
+
+class CadFilesApiTest(ApiTestCase):
+    """docs/18: CAD files live in the vault; the workbench serves them only through the engine's mediated reads."""
+
+    def raw(self, c, path):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        conn.request("GET", path, headers={"Cookie": c.cookie or ""})
+        res = conn.getresponse()
+        return res.status, res.getheader("Content-Type"), res.getheader("Content-Disposition"), res.read()
+
+    def test_files_are_served_only_to_readers_and_images_inline(self):
+        reader, supplier = self.client("human:r.chen"), self.client("human:s.novak")
+        item = reader.get("/api/items/ASM-500")[1]
+        files = {f["format"]: f for f in item["files"]}
+        self.assertEqual(sorted(files), ["fcstd", "png", "step"])
+        self.assertEqual(len(files["fcstd"]["references"]), 4)                   # pinned component files
+        self.assertTrue(files["png"]["recipe"].startswith("freecad@"))
+        status, ctype, disp, body = self.raw(reader, f"/api/files/{files['png']['id']}/content")
+        self.assertEqual((status, ctype), (200, "image/png"))
+        self.assertTrue(disp.startswith("inline") and body[1:4] == b"PNG")
+        status, ctype, disp, body = self.raw(reader, f"/api/files/{files['fcstd']['id']}/content")
+        self.assertEqual((status, ctype), (200, "application/octet-stream"))
+        self.assertTrue(disp.startswith("attachment"))
+        self.assertEqual(self.raw(supplier, f"/api/files/{files['png']['id']}/content")[0], 404)   # not in contract
+        released = reader.get("/api/items/P-502")[1]["releases"]
+        self.assertEqual([r["label"] for r in released], ["A"])
+        bom = {c["part_number"]: c["qty"] for c in reader.get("/api/items/ASM-500/structure")[1]["tree"]["children"]}
+        self.assertEqual(bom, {"P-501": 1, "P-502": 2, "P-503": 4, "F-501": 4})
+
+
+class CadReviewFixesApiTest(ApiTestCase):
+    """Review of the CAD integration (docs/18 §7): a change set's files follow the item's visibility now."""
+
+    def step(self, principal, intents, approver, change):
+        k = self.kernel
+        with self.app.lock:
+            cs = k.open_change_set(principal, "test", change=change)
+            for name, params in intents:
+                k.apply_intent(cs, principal, name, params)
+            k.dry_run(cs, principal)
+            k.submit(cs, principal)
+            k.approve(cs, approver)
+            self.assertEqual(k.commit(cs, principal)["status"], "Committed")
+        return cs
+
+    def test_a_change_set_file_is_hidden_once_its_item_is(self):
+        from sor import enterprise as EN
+        k, eng = self.kernel, "human:e.mueller"                 # not a US person
+        with self.app.lock:
+            k.update_directory(lambda d: d.assign_role("human:k.lee", "DesignEngineer@X"))
+            png = next(r for r in EN.representations_of(k.view(), k.view().find_by_pn("P-502")) if r["format"] == "png")
+            new = EN.put_blob(k, b"PNG new preview", principal=eng)
+        cs = self.step(eng, [("update_file", {"representation": png["id"], "content_hash": new})], "human:r.chen",
+                       "ECN-205")
+        c = self.client(eng)
+        self.assertEqual(c.get(f"/api/changesets/{cs}/files/{new}")[0], 200)
+        self.step("human:k.lee", [("set_attributes", {"entity": "P-502", "assertions": {"labels": ["itar"]}})],
+                  "human:r.chen", "ECN-205")
+        self.assertEqual(c.get("/api/items/P-502")[0], 404)
+        for digest in (png["content_hash"], new):              # its author no longer reads the item, nor its files
+            self.assertEqual(c.get(f"/api/changesets/{cs}/files/{digest}")[0], 404)
+        self.assertEqual(self.client("human:r.chen").get(f"/api/changesets/{cs}/files/{new}")[0], 200)
+
+
+class FakeCad:
+    """A stand-in CAD session for the connector tests: a "model" is JSON (no CAD tool needed)."""
+    extension, native_format = ".FCStd", "fcstd"
+
+    def tool(self):
+        return "fakecad@1.0"
+
+    def save_modified(self, folder):
+        pass
+
+    def info(self, path):
+        m = json.load(open(path, encoding="utf-8"))
+        return {"kind": m.get("kind", "part"), "attributes": {k: m[k] for k in ("part_number", "name", "material")
+                                                              if k in m}, "mass_kg": m.get("mass"),
+                "components": m.get("components")}
+
+    def export_step(self, path, out):
+        open(out, "w").write("STEP of " + open(path).read())
+
+    def preview(self, path, out):
+        open(out, "wb").write(b"PNG of " + open(path, "rb").read())
+
+
+class ConnectorApiTest(ApiTestCase):
+    """docs/18 §8: a designer's CAD connector checks out through the engine's lease and checks in one change set
+    under a change; nothing is in the record until a design authority signs and the designer commits."""
+
+    def test_checkout_edit_checkin_sign_commit(self):
+        from connectors.client import ApiError, Client as WbClient
+        from connectors.workspace import CheckInError, Workspace
+        from sor import enterprise as EN
+        folder = tempfile.mkdtemp()
+        try:
+            c = WbClient(f"http://127.0.0.1:{self.port}")
+            c.sign_in("human:e.mueller")
+            ws = Workspace(c, folder, FakeCad(), log=lambda *a: None)
+            out = ws.checkout("P-502")
+            self.assertEqual(out["file"], "P-502.FCStd")
+            rep = ws.state["files"]["P-502.FCStd"]["representation"]
+            other = WbClient(f"http://127.0.0.1:{self.port}")
+            other.sign_in("human:q.nguyen")
+            with self.assertRaises(ApiError) as e:                  # one designer at a time on a native model
+                other.lease(rep)
+            self.assertEqual(e.exception.status, 403)
+            self.assertEqual(ws.status()[0]["modified"], False)
+            with open(os.path.join(folder, "P-502.FCStd"), "w", encoding="utf-8") as f:
+                json.dump({"part_number": "P-502", "name": "Angle bracket", "material": "Al 6061-T6",
+                           "mass": 0.03357}, f)
+            with open(os.path.join(folder, "X.FCStd"), "w", encoding="utf-8") as f:
+                json.dump({"part_number": "P-503", "name": "Spacer"}, f)
+            with self.assertRaises(CheckInError):                   # a "new" model may not claim an existing number
+                ws.checkin("ECN-205", "M8 hole")
+            os.remove(os.path.join(folder, "X.FCStd"))
+            res = ws.checkin("ECN-205", "ECN-205: M8 mounting hole", release=True)
+            self.assertEqual(res["state"], "UnderReview", res)
+            self.assertEqual(res["intents"], ["update_file", "update_file", "update_file",
+                                              "accept_extracted_properties", "release"])
+            self.assertEqual(ws.pending()["state"], "UnderReview")
+            self.assertIsNone(self.kernel.release_row("P-502:engineering:B"))   # nothing yet without a signature
+            with self.app.lock:
+                self.kernel.approve(res["change_set"], "human:r.chen")
+            self.assertEqual(ws.commit()["status"], "Committed")
+            rel = self.kernel.release_row("P-502:engineering:B")
+            self.assertEqual(rel["manifest"]["nodes"][rel["definition"]]["props"]["mass"]["value"], 0.03357)
+            with self.app.lock:
+                self.assertIsNone(EN.lease_holder(self.kernel, rep))   # check-in complete: the lease went back
+            self.assertEqual(ws.status()[0], {"file": "P-502.FCStd", "state": "read-only", "modified": False,
+                                              "item": "P-502"})
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
 if __name__ == "__main__":
     unittest.main()

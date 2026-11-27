@@ -118,6 +118,8 @@ function describeOps(ops) {
     add_member: `add ${who(o.principal)} to ${o.group}`, remove_member: `remove ${who(o.principal)} from ${o.group}`, create_group: `create ${o.group}`,
     define_role: `define role ${o.role}`, disable: `disable ${who(o.principal)}`, set_attribute: `set ${o.attr} of ${who(o.principal)} to ${o.value}`,
     set_contract: `contract ${o.contract} for ${o.org}`, attest: `attest access of ${who(o.principal)}`,
+    define_agent_config: `define ${o.config}: may draft ${(o.ceiling || []).join(", ")}${o.harness === "external" ? " (external harness)" : ""}${o.itar_allowed ? " · ITAR cleared" : ""}`,
+    set_agent_config: `move ${who(o.principal)} to ${o.config}`,
   }[o.op] || o.op);
   return h("div", {}, ops.map((o) => h("div", {}, text(o))));
 }
@@ -209,16 +211,62 @@ function addPersonDialog(ctx) {
 // ------------------------------------------------------------------ agents, groups, roles, requests, log
 async function agents(ctx) {
   const d = await get("/api/admin/directory");
-  return card("Agents", table({ rows: d.agents, empty: "No agents registered.", columns: [
+  const using = (c) => d.agents.filter((a) => a.config === c).length;
+  const configs = card("Agent configurations", table({ rows: d.agent_configs, empty: "No configurations.", columns: [
+    { label: "Configuration", render: (c) => h("code", {}, c.config) },
+    { label: "May ever draft (ceiling)", render: (c) => h("div.chips", {}, (c.ceiling || []).map((i) => tag(i))) },
+    { label: "Harness", render: (c) => h("div.small", {}, c.harness === "external" ? "external: drafts and proposes only" : "hosted: may commit after signatures") },
+    { label: "Export control", render: (c) => c.itar_allowed ? tag("ITAR cleared", "itar") : h("span.small.muted", {}, "not cleared") },
+    { label: "Agents", key: "agents", render: (c) => String(using(c.config)), align: "right" },
+  ] }), { flush: true, action: button("Define a configuration", { size: "sm", onclick: () => configDialog(ctx, d) }),
+    foot: h("span.muted", {}, "A configuration is the ceiling of what its agents may ever draft. Versions are immutable: a wider ceiling is a new version, approved by a second admin.") });
+  const list = card("Agents", table({ rows: d.agents, empty: "No agents registered.", columns: [
     { label: "Agent", render: (a) => h("div.row", {}, person(a.principal), a.disabled ? badge("revoked", "disabled") : null) },
     { label: "Sponsor", render: (a) => h("div.row", {}, person(a.sponsor), a.sponsor_disabled ? badge("revoked", "sponsor disabled") : null) },
     { label: "Configuration", render: (a) => h("div", {}, h("code", {}, a.config), h("div.small.muted", {}, `${a.harness} harness${a.itar_allowed ? " · ITAR cleared" : ""}`)) },
     { label: "May use", render: (a) => h("div.small", {}, (a.ceiling || []).join(", ")) },
     { label: "Last action", render: (a) => when(a.last_activity), nowrap: true },
-    { label: "", render: (a) => a.disabled ? null : button("Kill switch", { size: "sm", kind: "danger", title: "Disable this agent: every capability it holds stops working at the next decision",
-      onclick: () => reasonDialog(ctx, `Disable ${who(a.principal)}`, "The agent is disabled at once; its capabilities and drafts stop working.", [{ op: "disable", principal: a.principal }], { ok: "Disable agent", danger: true }) }) },
+    { label: "", render: (a) => a.disabled ? null : h("div.row", {},
+      button("Change configuration…", { size: "sm", onclick: () => moveDialog(ctx, d, a) }),
+      button("Kill switch", { size: "sm", kind: "danger", title: "Disable this agent: every capability it holds stops working at the next decision",
+        onclick: () => reasonDialog(ctx, `Disable ${who(a.principal)}`, "The agent is disabled at once; its capabilities and drafts stop working.", [{ op: "disable", principal: a.principal }], { ok: "Disable agent", danger: true }) })) },
   ] }), { flush: true, action: button("Register an agent", { kind: "primary", size: "sm", onclick: () => registerAgentDialog(ctx, d) }),
     foot: h("span.muted", {}, "Roles are never assigned to agents: they act through purpose-bound capabilities (see Agents) and never sign.") });
+  return h("div.stack", {}, configs, list);
+}
+
+// A configuration fixes the intents its agents may ever draft. Defining one is a grant (four eyes); an existing
+// version never changes, so every capability and receipt still names exactly the ceiling that applied.
+function configDialog(ctx, d) {
+  const id = h("input", { id: "cfg-id", placeholder: "agentcfg:change-analyst@1.0" });
+  const boxes = d.intents.map((i) => h("label.check", {}, h("input", { type: "checkbox", name: "cfg-intent", value: i }), " ", i));
+  const harness = h("select", { id: "cfg-harness" },
+    h("option", { value: "sor-hosted" }, "Hosted by the system of record: may commit after the signatures"),
+    h("option", { value: "external" }, "External harness: drafts and proposes only"));
+  const itar = h("input", { type: "checkbox", id: "cfg-itar" });
+  const reason = h("textarea", { id: "cfg-reason", placeholder: "Why (kept in the request and the log)" });
+  const status = h("div");
+  const dlg = dialog({ title: "Define an agent configuration", wide: true,
+    intro: "The ceiling: the only intents agents with this configuration may ever draft. Each delegation grants a slice of it for one task. Agents never sign, hold roles or change the schema.",
+    body: h("div.stack", {}, h("div.form-grid", {}, h("div.field", {}, h("label", { for: "cfg-id" }, "Configuration id *"), id),
+      h("div.field", {}, h("label", { for: "cfg-harness" }, "Harness"), harness)),
+      h("div.field.wide", {}, h("span.label", {}, "May ever draft *"), h("div.check-grid", {}, boxes)),
+      h("label.check", {}, itar, " Cleared for export-controlled (ITAR) items"),
+      h("div.field", {}, h("label", { for: "cfg-reason" }, "Reason"), reason), status),
+    actions: [button("Cancel", { onclick: () => dlg.close() }), button("Request", { kind: "primary", onclick: async () => {
+      const ceiling = boxes.map((b) => b.querySelector("input")).filter((x) => x.checked).map((x) => x.value);
+      if (!/^agentcfg:[a-z0-9][a-z0-9-]*@[0-9]+(\.[0-9]+)*$/.test(id.value.trim())) { mount(status, notice("bad", "Configuration ids look like agentcfg:name@1.0")); return; }
+      if (!ceiling.length) { mount(status, notice("bad", "Choose at least one intent")); return; }
+      dlg.close();
+      await request(ctx, [{ op: "define_agent_config", config: id.value.trim(), ceiling, harness: harness.value, itar_allowed: itar.checked }], reason.value.trim());
+    } })] });
+}
+
+function moveDialog(ctx, d, a) {
+  const sel = h("select", { id: "mv-cfg" }, d.agent_configs.filter((c) => c.config !== a.config).map((c) => h("option", { value: c.config }, c.config.replace("agentcfg:", ""))));
+  reasonDialog(ctx, `Change the configuration of ${who(a.principal)}`,
+    "The capabilities it holds under the current configuration stop working; new delegations use the new ceiling. A second admin approves.",
+    () => [{ op: "set_agent_config", principal: a.principal, config: sel.value }], { body: h("div.field", {}, h("label", { for: "mv-cfg" }, "New configuration"), sel) });
 }
 
 // Registering an agent is a grant: a second admin approves it. The configuration fixes what the agent may ever do

@@ -53,6 +53,7 @@ async function delegateDialog(ctx, w) {
     p.available ? null : h("span.muted", {}, ` — ${p.why}`))));
   const budget = h("input", { id: "dg-budget", type: "number", min: "1", max: "500", value: "60" });
   const hours = h("input", { id: "dg-hours", type: "number", min: "0.25", max: "72", step: "0.25", value: "8" });
+  const calls = h("input", { id: "dg-calls", type: "number", min: "1", max: "300", value: "80" });
   const notes = h("textarea", { id: "dg-notes", placeholder: "Optional: anything the agent should know (it cannot widen its authority)" });
   const status = h("div");
   const scope = opts.scope.view ? `${opts.scope.view} of ${opts.scope.root}` : (opts.scope.entities || []).join(", ");
@@ -62,7 +63,8 @@ async function delegateDialog(ctx, w) {
       kv([["Work item", w.task], ["Team", w.team], ["Where it may write", h("code", {}, scope)]]),
       h("div.field", {}, h("label", { for: "dg-agent" }, "Agent"), agentSel),
       h("div.field", {}, h("label", {}, "May draft (within its configuration)"), intentsBox),
-      h("div.grid.grid-2", {}, h("div.field", {}, h("label", { for: "dg-budget" }, "Budget (objects it may touch)"), budget),
+      h("div.grid.grid-3", {}, h("div.field", {}, h("label", { for: "dg-budget" }, "Budget (objects it may touch)"), budget),
+        h("div.field", {}, h("label", { for: "dg-calls" }, "Tool calls (at most)"), calls),
         h("div.field", {}, h("label", { for: "dg-hours" }, "Expires after (hours)"), hours)),
       h("div.field", {}, h("label", {}, "Planner"), planners),
       h("div.field", {}, h("label", { for: "dg-notes" }, "Instructions"), notes),
@@ -73,7 +75,8 @@ async function delegateDialog(ctx, w) {
       const planner = (d.box.querySelector("input[name=dg-planner]:checked") || {}).value;
       try {
         const run = await post(`/api/work/${w.id}/delegate`, { agent: agentSel.value, intents, planner,
-          max_objects: Number(budget.value), ttl_hours: Number(hours.value), instructions: notes.value });
+          max_objects: Number(budget.value), ttl_hours: Number(hours.value), max_calls: Number(calls.value),
+          instructions: notes.value });
         d.close(); toast("Delegated: the agent is working", "good"); ctx.refreshCounts(); ctx.navigate("/runs/" + run.id);
       } catch (e) { mount(status, notice("bad", "Could not delegate", errorText(e))); }
     } })] });

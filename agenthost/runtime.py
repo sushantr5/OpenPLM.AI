@@ -61,6 +61,10 @@ class Result:
 
 
 # ---------------------------------------------------------------------- runs
+DEFAULT_MAX_CALLS = 80          # tool calls one run may make (set per delegation); a model planner hands back at it
+MAX_CALLS_CEILING = 300
+
+
 class Run:
     def __init__(self, rid, agent, requester, sponsor, work_item, capability, token, planner, brief, started):
         self.id, self.agent, self.requester, self.sponsor = rid, agent, requester, sponsor
@@ -69,6 +73,7 @@ class Run:
         self.events, self.change_set, self.waiting_on, self.opened = [], None, None, set()
         self.stop_requested, self.abandon_on_stop, self.stopped_by, self.inbox = None, False, None, []
         self.gen, self.thread, self.ended = None, None, None
+        self.cad = None                                   # the run's CAD workspace session, made on first use
 
     @property
     def state(self):
@@ -98,16 +103,21 @@ class Host:
         self.planners = planners if planners is not None else default_planners()
         self.runs = {}
         self._guard = threading.RLock()
+        # CAD workspaces (agenthost/cad_tools.py): one folder per run, files named without paths
+        import tempfile
+        self.workspace_root = os.path.join(store_dir, "workspaces") if store_dir else tempfile.mkdtemp(prefix="sor-ws-")
         if store_dir:
             os.makedirs(store_dir, exist_ok=True)
             self._load()
 
     # ------------------------------------------------------------------ delegation
     def delegate(self, requester, work_id, agent, intents, planner="builtin", max_objects=60, ttl_hours=8,
-                 instructions=""):
+                 instructions="", max_calls=DEFAULT_MAX_CALLS):
         """Mint the work item's capability (the engine checks team, sponsor, ceiling and write rights), freeze the
         brief, and start the run. Returns the run."""
         from sor.process import WorkQueue
+        if not isinstance(max_calls, int) or not 1 <= max_calls <= MAX_CALLS_CEILING:
+            raise ValueError(f"the tool-call limit is 1 to {MAX_CALLS_CEILING}")
         if planner not in self.planners:
             raise ValueError(f"unknown planner {planner}")
         available, why = self.planners[planner].available()
@@ -128,7 +138,7 @@ class Host:
                  "item_key": item.get("item_key"), "part_number": item.get("part_number"), "change": change,
                  "due": item.get("due"), "capability": {key: cap[key] for key in ("id", "purpose", "intents",
                                                                                 "write_scope", "max_objects", "exp")},
-                 "instructions": (instructions or "").strip(), "delegated_at": now}
+                 "instructions": (instructions or "").strip(), "max_calls": max_calls, "delegated_at": now}
         run = Run("run:" + secrets.token_hex(5), agent, requester, cap["sponsor"], work_id, cap["id"], token, planner,
                   brief, now)
         with self._guard:
@@ -198,6 +208,8 @@ class Host:
                 self._event(run, "system", text=f"its change set {run.change_set} stays {left}; with the run ended it "
                                                 f"can no longer be committed by this agent. Its sponsor can abandon it; "
                                                 f"delegate again to continue.")
+        if run.cad is not None:                       # its edit leases go with it
+            run.cad.close()
         self._revoke(run, "the run ended")
         run.ended = run.ended or self.k.now()
         self._persist_header(run)
@@ -211,6 +223,8 @@ class Host:
         self._event(run, "system", text=f"capability {run.capability} revoked: {why}")
 
     def _execute(self, run, call):
+        if call.tool.startswith("cad_"):
+            return self._execute_cad(run, call)
         from sor.mcp_server import Server
         msg = {"jsonrpc": "2.0", "id": len(run.events), "method": "tools/call",
                "params": {"name": call.tool, "arguments": call.args}}
@@ -231,6 +245,27 @@ class Host:
         if not ok and isinstance(data, dict) and data.get("status") in REFUSALS:
             self._event(run, "boundary", tool=call.tool, status=data.get("status"), text=data.get("message") or
                         "; ".join(data.get("reasons") or []) or data.get("status"))
+        return Result(data, ok)
+
+    def _execute_cad(self, run, call):
+        """A CAD tool: typed operations in the run's workspace; the engine still decides leases and file reads."""
+        from sor.errors import SoRError
+        from .cad import CadError
+        from .cad_tools import CadSession
+        if run.cad is None:
+            run.cad = CadSession(self, run)
+        try:
+            with self.lock:                           # the kill switch reaches CAD tools too, not only engine calls
+                self.k.caps.verify(run.token)
+            data, ok = run.cad.execute(call.tool, call.args), True
+        except SoRError as e:
+            data, ok = e.to_dict(), False
+        except (CadError, KeyError, ValueError, OSError) as e:   # no host paths in what the agent reads
+            data, ok = {"status": "CadError", "message": str(e).replace(run.cad.dir, "<workspace>")[:500]}, False
+        self._event(run, "action", tool=call.tool, args=call.args, ok=ok, summary=summarize(call.tool, data, ok),
+                    result=_clip(data))
+        if not ok and data.get("status") in REFUSALS:
+            self._event(run, "boundary", tool=call.tool, status=data.get("status"), text=data.get("message"))
         return Result(data, ok)
 
     def _hand_back(self, run, hb):
@@ -272,6 +307,16 @@ class Host:
         """Resume runs whose reviewers acted, and stop runs whose capability was revoked or expired."""
         with self._guard:
             parked = [r for r in self.runs.values() if r.state == "waiting_review" and r.gen is not None]
+            active = [r for r in self.runs.values() if r.state in ("queued", "running") and not r.stop_requested]
+        for run in active:                            # a revoked capability stops a working run, not only a parked one
+            with self.lock:
+                try:
+                    self.k.caps.verify(run.token)
+                    why = None
+                except Exception as e:
+                    why = str(getattr(e, "message", e))
+            if why is not None:
+                self.stop(run.id, None, f"capability ended: {why}")
         for run in parked:
             cs = run.waiting_on
             if cs is None:
@@ -474,6 +519,22 @@ def summarize(tool, data, ok):
         return f"{data.get('system')}: ready" if (data.get("confirmation") or {}).get("ok") else "not ready"
     if tool == "my_task":
         return data.get("task") or "no work item"
+    if tool == "cad_checkout":
+        extra = f", +{len(data['references_fetched'])} referenced files" if data.get("references_fetched") else ""
+        return f"checked out {data.get('file')} (edit lease){extra}"
+    if tool in ("cad_model", "cad_set_parameters"):
+        params = ", ".join(f"{k}={v:g}" if isinstance(v, (int, float)) else f"{k}={v}"
+                           for k, v in (data.get("parameters") or {}).items())
+        mass = f", mass {data['mass_kg']:.4f} kg" if data.get("mass_kg") is not None else ""
+        return f"{'regenerated ' if tool == 'cad_set_parameters' else ''}{data.get('file')}: {params}{mass}"
+    if tool == "cad_components":
+        return ", ".join(f"{c['part_number']} x{c['qty']}" for c in data.get("components") or [])
+    if tool in ("cad_export_step", "cad_preview"):
+        return f"{data.get('file')} ({data.get('recipe')})"
+    if tool == "cad_upload":
+        return f"{data.get('file')} -> {str(data.get('content_hash'))[:12]}"
+    if tool == "cad_cancel_checkout":
+        return "lease released"
     return "ok"
 
 

@@ -10,7 +10,7 @@ import threading
 import time
 import traceback
 
-from .server import HttpError, Router, Sessions, COOKIE
+from .server import Binary, HttpError, Router, Sessions, COOKIE
 
 
 class App:
@@ -177,8 +177,11 @@ class App:
                 return SR.quick_search(k, req.principal, text, limit=req.arg("limit", int, 25))
 
         def item(req):
-            return self.call(W.item_overview, k, req.principal, req.params["ref"], csn=req.arg("csn", int),
-                             as_of=req.arg("as_of"))
+            with self.lock:
+                out = W.item_overview(k, req.principal, req.params["ref"], csn=req.arg("csn", int), as_of=req.arg("as_of"))
+                for f in out.get("files") or []:             # who has the model checked out (an edit lease)
+                    f["lease"] = EN.lease_holder(k, f["id"])
+            return out
 
         def structure(req):
             return self.call(k.resolve, req.principal, req.params["ref"], req.arg("view", default="engineering"),
@@ -207,6 +210,60 @@ class App:
                         "accountable_to": rel["manifest"].get("accountable_to"), "at": CH.commit_time(k, rel["csn"]),
                         "tree": tree["tree"]}
 
+        MEDIA = {"png": "image/png", "jpg": "image/jpeg", "step": "model/step", "stp": "model/step",
+                 "fcstd": "application/x-freecad", "pdf": "application/pdf"}
+
+        def file_content(req):
+            """A file of an item the reader may see (the engine mediates it; the hash is verified on read)."""
+            with self.lock:
+                f = EN.get_file(k, req.principal, req.params["rep"], csn=req.arg("csn", int))
+            return Binary(f["bytes"], MEDIA.get((f["format"] or "").lower(), "application/octet-stream"),
+                          f["name"] or f["representation"])
+
+        def change_set_file(req):
+            """A file a change set brings in, before it is committed: only for someone the engine lets review it."""
+            with self.lock:
+                r = W.review(k, req.principal, req.params["cs"])
+                digest = req.params["hash"]
+                for e in r.get("entities") or []:
+                    ch = e["props"].get("content_hash") if e["type"] == "Representation" else None
+                    if ch and digest in (ch.get("before"), ch.get("after")):
+                        owner = k.view().props(e["entity"], record=False).get("of")
+                        if owner and not k._visible(k.directory(), k.read_chain(req.principal), k.view(), owner):
+                            break                     # the item is hidden from this reader now: so are its files
+                        fmt = (e["props"].get("format") or {}).get("after") or k.view().props(e["entity"], record=False).get("format") or ""
+                        data = EN._blob_bytes(k, digest)
+                        return Binary(data, MEDIA.get(fmt.lower(), "application/octet-stream"), f"{digest[:12]}.{fmt}")
+            raise HttpError(404, "NotFound", "not found")
+
+        # --- CAD connectors (docs/18 §8): the designer's CAD session checks files out and in through these ------
+        def upload(req):
+            """Store bytes in the vault: possession, not authority. Only a change set the engine accepts (and a person
+            signs) puts a file into the record."""
+            if not req.raw:
+                raise HttpError(400, "InvalidRequest", "send the file as application/octet-stream")
+            media = (req.arg("media_type") or "application/octet-stream")[:100]
+            with self.lock:
+                digest = EN.put_blob(k, req.raw, media, principal=req.principal)
+            return {"content_hash": digest, "size": len(req.raw)}
+
+        def lease(req):
+            ttl = req.field("ttl_s", default=8 * 3600)
+            if not isinstance(ttl, (int, float)) or not 60 <= ttl <= 7 * 86400:
+                raise HttpError(400, "InvalidRequest", "ttl_s is 60 seconds to 7 days")
+            return self.call(EN.acquire_lease, k, req.principal, req.params["rep"], ttl_s=ttl)
+
+        def unlease(req):
+            with self.lock:
+                f = EN.get_file(k, req.principal, req.params["rep"])         # mediated: unknown if hidden
+                EN.release_lease(k, req.principal, f["representation"])
+            return {"representation": req.params["rep"], "lease": None}
+
+        r("POST", "/api/blobs", upload)
+        r("POST", "/api/files/(?P<rep>e:[0-9a-f]+)/lease", lease)
+        r("POST", "/api/files/(?P<rep>e:[0-9a-f]+)/lease/release", unlease)
+        r("GET", "/api/files/(?P<rep>e:[0-9a-f]+)/content", file_content)
+        r("GET", "/api/changesets/(?P<cs>cs:[0-9a-f]+)/files/(?P<hash>[0-9a-f]{64})", change_set_file)
         r("GET", "/api/search", search)
         r("GET", "/api/items/(?P<ref>[^/]+)", item)
         r("GET", "/api/items/(?P<ref>[^/]+)/structure", structure)
@@ -334,8 +391,14 @@ class App:
                                    "ceiling": sorted(cfg.get("ceiling") or []), "harness": cfg.get("harness")})
             key = (item.get("item_key") or "").split("|")
             view = key[2] if len(key) == 3 and key[0] == "impl" else None
-            suggested = ["derive_mbom", "release", "add_usage", "allocate"] if (view or "").startswith("manufacturing@") \
-                else []
+            if (view or "").startswith("manufacturing@"):
+                suggested = ["derive_mbom", "release", "add_usage", "allocate"]
+            elif view == "engineering":                  # a design change: the CAD model, its renditions, release
+                suggested = ["update_file", "accept_extracted_properties", "set_attributes", "release"]
+            elif key[0] == "evidence":                   # a change's analysis: the evidence, and the lines it finds
+                suggested = ["record_change_evidence", "add_change_line"]
+            else:
+                suggested = []
             planners = []
             for name, pl in self.agents.planners.items():
                 ok, why = pl.available()
@@ -353,6 +416,7 @@ class App:
             try:
                 max_objects = int(req.field("max_objects", default=60))
                 ttl_hours = float(req.field("ttl_hours", default=8))
+                max_calls = int(req.field("max_calls", default=80))
             except (TypeError, ValueError):
                 raise HttpError(400, "InvalidRequest", "budget and expiry are numbers")
             if not (1 <= max_objects <= 500 and 0.25 <= ttl_hours <= 72):
@@ -360,7 +424,8 @@ class App:
             try:
                 run = self.agents.delegate(req.principal, req.params["id"], req.field("agent", required=True), intents,
                                            planner=req.field("planner", default="builtin"), max_objects=max_objects,
-                                           ttl_hours=ttl_hours, instructions=req.field("instructions", default=""))
+                                           ttl_hours=ttl_hours, instructions=req.field("instructions", default=""),
+                                           max_calls=max_calls)
             except ValueError as e:
                 raise HttpError(400, "InvalidRequest", str(e))
             return run.header()

@@ -71,6 +71,7 @@ function page(ctx, run, refresh) {
       ["May draft", h("div.chips", {}, (b.capability?.intents || []).map((i) => tag(i)))],
       ["Where", scopeText(b.capability?.write_scope, b.part_number)],
       ["Budget", `${b.capability?.max_objects} objects`],
+      ...(b.max_calls ? [["Tool calls", `at most ${b.max_calls}`]] : []),
       ["Expires", when(b.capability?.exp)],
       ["Capability", h("span", {}, h("code.small", {}, run.capability), " ", h("a.small", { href: link("/agents") }, "revoke on Agents"))],
       b.instructions ? ["Instructions", b.instructions] : null,

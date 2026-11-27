@@ -78,11 +78,18 @@ export function stateLabel(state) {
 
 export function value(v) {
   if (v === null || v === undefined || v === "") return "—";
-  if (Array.isArray(v)) return v.length ? v.join(", ") : "—";
+  if (Array.isArray(v)) return v.length ? v.map((x) => (x && typeof x === "object" ? item(x) : x)).join(", ") : "—";
   if (typeof v === "object" && "value" in v) return `${v.value} ${v.unit || ""}`.trim();
   if (typeof v === "object") return JSON.stringify(v);
   if (typeof v === "boolean") return v ? "yes" : "no";
   return String(v);
+}
+
+// One element of a list value: a CAD file reference reads as "file e:… @ hash"; anything else as JSON.
+function item(x) {
+  if (x.hidden) return "a hidden file";
+  if (x.representation && x.content_hash) return `${x.representation} @ ${x.content_hash.slice(0, 12)}`;
+  return value(x);
 }
 
 export function plural(n, word, many) {

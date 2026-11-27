@@ -1,0 +1,141 @@
+{
+ "tool": "freecad@1.1.3",
+ "items": {
+  "P-501": {
+   "file": "P-501.FCStd",
+   "kind": "part",
+   "attributes": {
+    "part_number": "P-501",
+    "name": "Base plate",
+    "material": "Al 6061-T6"
+   },
+   "parameters": {
+    "Length": 120.0,
+    "Width": 80.0,
+    "Thickness": 8.0,
+    "HoleDia": 8.4,
+    "HoleInset": 12.0,
+    "Density": 2700.0
+   },
+   "volume_mm3": 75026.634,
+   "bbox_mm": [
+    120.0,
+    80.0,
+    8.0
+   ],
+   "errors": [],
+   "mass_kg": 0.20257
+  },
+  "P-502": {
+   "file": "P-502.FCStd",
+   "kind": "part",
+   "attributes": {
+    "part_number": "P-502",
+    "name": "Angle bracket",
+    "material": "Al 6061-T6"
+   },
+   "parameters": {
+    "Length": 50.0,
+    "Width": 30.0,
+    "Height": 40.0,
+    "Thickness": 5.0,
+    "HoleDia": 6.6,
+    "Density": 2700.0
+   },
+   "volume_mm3": 12578.94,
+   "bbox_mm": [
+    50.0,
+    30.0,
+    40.0
+   ],
+   "errors": [],
+   "mass_kg": 0.03396
+  },
+  "P-503": {
+   "file": "P-503.FCStd",
+   "kind": "part",
+   "attributes": {
+    "part_number": "P-503",
+    "name": "Spacer tube",
+    "material": "Al 6061-T6"
+   },
+   "parameters": {
+    "OuterDia": 16.0,
+    "InnerDia": 8.4,
+    "Length": 20.0,
+    "Density": 2700.0
+   },
+   "volume_mm3": 2912.885,
+   "bbox_mm": [
+    16.0,
+    16.0,
+    20.0
+   ],
+   "errors": [],
+   "mass_kg": 0.00786
+  },
+  "F-501": {
+   "file": "F-501.FCStd",
+   "kind": "part",
+   "attributes": {
+    "part_number": "F-501",
+    "name": "Hex bolt M8x30",
+    "material": "Steel 8.8"
+   },
+   "parameters": {
+    "ShankDia": 8.0,
+    "ShankLength": 30.0,
+    "HeadAcrossFlats": 13.0,
+    "HeadHeight": 5.3,
+    "Density": 7850.0
+   },
+   "volume_mm3": 2283.663,
+   "bbox_mm": [
+    15.011,
+    13.0,
+    35.3
+   ],
+   "errors": [],
+   "mass_kg": 0.01793
+  },
+  "ASM-500": {
+   "file": "ASM-500.FCStd",
+   "kind": "assembly",
+   "attributes": {
+    "part_number": "ASM-500",
+    "name": "Sensor mounting assembly",
+    "material": ""
+   },
+   "parameters": {},
+   "volume_mm3": 120970.707,
+   "bbox_mm": [
+    120.0,
+    80.0,
+    70.0
+   ],
+   "errors": [],
+   "components": [
+    {
+     "file": "F-501.FCStd",
+     "part_number": "F-501",
+     "qty": 4
+    },
+    {
+     "file": "P-501.FCStd",
+     "part_number": "P-501",
+     "qty": 1
+    },
+    {
+     "file": "P-502.FCStd",
+     "part_number": "P-502",
+     "qty": 2
+    },
+    {
+     "file": "P-503.FCStd",
+     "part_number": "P-503",
+     "qty": 4
+    }
+   ]
+  }
+ }
+}

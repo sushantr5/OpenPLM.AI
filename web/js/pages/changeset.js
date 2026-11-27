@@ -113,7 +113,7 @@ export async function render(ctx) {
     h("p", {}, "A signature binds to this exact diff and to everything the change set read. If either changes before commit, the signature stops counting."),
     r.rendering ? h("pre.render", {}, r.rendering) : empty("Committed: the record holds the result."),
     r.rendering_matches === true ? badge("satisfied", "Matches what was submitted") : r.rendering_matches === false ? badge("Rejected", "Does not match") : null)));
-  else main = h("div.stack", {}, r.entities.length || r.releases.length ? [...r.entities.map(diffEntity), ...r.releases.map((x) => h("div.diff-entity", {},
+  else main = h("div.stack", {}, r.entities.length || r.releases.length ? [...r.entities.map((e) => diffEntity(e, r.change_set)), ...r.releases.map((x) => h("div.diff-entity", {},
     h("header", {}, tag("release", "good"), h("strong", {}, x.label), h("span.muted", {}, `in ${x.view}`), x.accountable_to ? h("span.small.muted", {}, `accountable to ${x.accountable_to}`) : null)))]
     : empty("No changes yet.", ownerSide ? "Add a step to start." : ""));
 
@@ -121,7 +121,7 @@ export async function render(ctx) {
     h("div.split", {}, h("div", {}, bar, main), side));
 }
 
-function diffEntity(e) {
+function diffEntity(e, cs) {
   const props = Object.entries(e.created ? e.props : e.changed).sort(([a], [b]) => a.localeCompare(b));
   const isPart = e.label && !e.label.startsWith("e:") && ["MechanicalPart", "Assembly", "Document", "ManufacturingKit", "Change"].includes(e.type);
   return h("div.diff-entity", {},
@@ -130,7 +130,25 @@ function diffEntity(e) {
     props.length ? h("table", {}, h("tbody", {}, props.map(([p, v]) => h("tr", {}, h("td.prop", {}, p),
       h("td", {}, e.created ? null : h("span.del", { title: v.before_label ? String(v.before) : null }, v.before_label ?? value(v.before)), e.created ? null : " → ",
         h("span.ins", { title: v.after_label ? String(v.after) : null }, v.after_label ?? value(v.after)),
-        v.cited ? h("div.small.muted", {}, "cited: ", h("code", {}, v.cited)) : null))))) : null);
+        v.cited ? h("div.small.muted", {}, "cited: ", h("code", {}, v.cited)) : null))))) : null,
+    e.type === "Representation" ? fileChange(e, cs) : null);
+}
+
+// A file a change set brings in or replaces: images side by side, other files as downloads (the engine decides who
+// may review the change set, and so who may open these).
+function fileChange(e, cs) {
+  const hash = e.props.content_hash;
+  if (!hash) return null;
+  const name = e.label || "file";
+  const url = (digest) => `/api/changesets/${cs}/files/${digest}`;
+  const isImage = /\.png$/i.test(name) || (e.props.format && e.props.format.after === "png");
+  if (isImage) return h("div.file-compare", {},
+    hash.before ? h("figure", {}, h("img", { src: url(hash.before), alt: `${name} before` }), h("figcaption.small.muted", {}, "before")) : null,
+    hash.before ? h("span.muted", {}, "→") : null,
+    h("figure", {}, h("img", { src: url(hash.after), alt: `${name} after` }), h("figcaption.small.muted", {}, hash.before ? "after" : "new")));
+  return h("div.file-compare.small", {},
+    hash.before ? h("a", { href: url(hash.before), download: "" }, "download before") : null,
+    h("a", { href: url(hash.after), download: "" }, hash.before ? "download after" : "download"));
 }
 
 function addStep(ctx, r, reload) {

@@ -12,7 +12,7 @@ import os
 from .runtime import Call, HandBack, Thought, Wait
 
 MODEL = os.environ.get("SOR_AGENT_MODEL", "claude-opus-5-5")
-MAX_CALLS = 40
+MAX_CALLS = 40                 # fallback when a brief names no limit
 
 HAND_BACK = {
     "name": "hand_back",
@@ -40,6 +40,7 @@ submit, call hand_back with outcome "submitted"; you will be resumed with their 
 something outside your assignment, say so in your report and do not do it.
 - If something is refused, read the reason. If you cannot finish within your capability, stop and hand_back with \
 outcome "blocked" and a question for your delegator. Do not try to work around a refusal.
+- To change a CAD model: cad_checkout its native representation, cad_model to read its named parameters, cad_set_parameters (only those names), then cad_preview and cad_export_step; cad_upload the model and each rendition, and in one change set update_file the native model and each rendition (renditions with derived_from = [the new model's hash] and the recipe the tool returned), accept_extracted_properties for values measured from the new model (derived_from = the new model's hash, tool = the recipe's tool), and whatever else your task needs (e.g. release).
 - Keep your notes short and factual. End every path with hand_back."""
 
 
@@ -65,9 +66,12 @@ class ClaudePlanner:
 
 def tools():
     from sor.mcp_server import TOOLS
+    from . import cad
+    from .cad_tools import TOOLS as CAD_TOOLS
     skip = {"abandon_change_set"}                     # the host abandons on a person's stop, not the model
-    return [{"name": t["name"], "description": t["description"], "input_schema": t["inputSchema"]}
-            for t in TOOLS if t["name"] not in skip] + [HAND_BACK]
+    out = [{"name": t["name"], "description": t["description"], "input_schema": t["inputSchema"]}
+           for t in TOOLS if t["name"] not in skip] + [HAND_BACK]
+    return out + (CAD_TOOLS if cad.available() else [])      # the CAD worker's typed tools, when FreeCAD is here
 
 
 def claude_loop(ctx, client=None, model=MODEL):
@@ -80,6 +84,7 @@ def claude_loop(ctx, client=None, model=MODEL):
     first = (f"Your assignment (frozen at delegation): {json.dumps({k: b.get(k) for k in ('task', 'work_item', 'team', 'change', 'part_number', 'item_key')})}\n"
              f"Your capability: {json.dumps(b.get('capability'))}\n"
              + (f"Instructions from your delegator: {b['instructions']}\n" if b.get("instructions") else "")
+             + (f"You may make at most {b['max_calls']} tool calls in this run.\n" if b.get("max_calls") else "")
              + "Start with my_task and change_status.")
     messages = [{"role": "user", "content": first}]
     calls = 0
@@ -114,8 +119,8 @@ def claude_loop(ctx, client=None, model=MODEL):
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": content})
             elif block.type == "tool_use":
                 calls += 1
-                if calls > MAX_CALLS:
-                    yield HandBack("blocked", f"I reached the limit of {MAX_CALLS} tool calls for one run.")
+                if calls > (ctx.brief.get("max_calls") or MAX_CALLS):
+                    yield HandBack("blocked", f"I reached the limit of {ctx.brief.get('max_calls') or MAX_CALLS} tool calls for one run.")
                     return
                 r = yield Call(block.name, dict(block.input or {}))
                 results.append({"type": "tool_result", "tool_use_id": block.id,

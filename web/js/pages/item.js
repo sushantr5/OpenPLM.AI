@@ -4,7 +4,7 @@ import { h, mount } from "../dom.js";
 import { get, post, enc } from "../api.js";
 import { link, itemLink } from "../router.js";
 import { value, viewLabel, stateLabel, qualification, who, date, effectivity } from "../format.js";
-import { badge, tag, labels, card, empty, table, tabs, kv, treegrid, chain, person, when, button, dialog, toast, errorText, notice, loading } from "../ui.js";
+import { badge, tag, labels, card, empty, table, tabs, kv, treegrid, treeView, typeIcon, chain, person, when, button, dialog, toast, errorText, notice, loading } from "../ui.js";
 import { intentForm, INTENTS } from "../intents.js";
 
 const ACTIONS = [["set_attributes", "Edit properties"], ["add_usage", "Add BOM line"], ["supersede_part", "Supersede"], ["release", "Release"]];
@@ -41,6 +41,8 @@ export async function render(ctx) {
       h("div.row", { style: { marginTop: "8px" } }, Object.keys(latest).length ? Object.values(latest).map((r) =>
         h("a", { href: link("/releases/" + r.tag) }, badge("Committed", `${viewLabel(r.view)} ${r.label}`, "good"))) : tag("not released"),
         h("span.small.muted", {}, `record at commit ${item.csn}`))),
+    previewOf(item) ? h("a.thumb", { href: link("/items/" + enc(pn), { tab: "files" }), title: "Files" },
+      h("img", { src: fileUrl(previewOf(item), state.asOf ? item.csn : null), alt: `Preview of ${pn}` })) : null,
     actionBar);
 
   const counts = { structure: null, releases: item.releases.length, changes: item.changes.length, files: item.files.length };
@@ -82,10 +84,19 @@ async function fill(body, tab, item, ctx, asOf) {
         { label: "Views", render: (c) => (c.views || []).map(viewLabel).join(", ") }, { label: "Stage", render: (c) => badge("open", stateLabel(c.stage), "info") }] }), { flush: true }));
   }
   if (tab === "files") {
+    const byId = Object.fromEntries(item.files.map((f) => [f.id, f]));
     return mount(body, card("Files", table({ rows: item.files, empty: "No files.",
-      columns: [{ label: "Name", render: (f) => f.name || f.id }, { label: "Role", key: "role" }, { label: "Format", key: "format" },
-        { label: "Size", render: (f) => (f.size ? `${f.size} B` : "—"), align: "right" },
-        { label: "Content hash", render: (f) => h("code", { title: f.content_hash }, (f.content_hash || "").slice(0, 16) + "…") }] }), { flush: true }));
+      columns: [
+        { label: "", render: (f) => f.format === "png" ? h("img.file-thumb", { src: fileUrl(f, asOf.as_of ? item.csn : null), alt: f.name || "" }) : h("span.file-icon", {}, (f.format || "?").toUpperCase()) },
+        { label: "Name", render: (f) => h("div", {}, h("a", { href: fileUrl(f, asOf.as_of ? item.csn : null), download: f.name || "" }, f.name || f.id),
+          f.recipe ? h("div.small.muted", {}, `derived by ${f.recipe}`) : null,
+          f.references?.length ? h("div.small.muted", {}, `references ${f.references.length} component files, pinned by hash`) : null) },
+        { label: "Role", render: (f) => tag(f.role, f.role === "native" ? "info" : "neutral", f.role === "native" ? "The authored CAD model (only one person or agent edits it at a time)" : "Derived from the native model; regenerable") },
+        { label: "Format", key: "format" },
+        { label: "Size", render: (f) => (f.size ? `${(f.size / 1024).toFixed(1)} KB` : "—"), align: "right" },
+        { label: "Checked out", render: (f) => f.lease ? h("span", {}, person(f.lease.holder), h("div.small.muted", {}, "until ", when(f.lease.expires))) : h("span.muted", {}, f.role === "native" ? "no" : "—") },
+        { label: "Content hash", render: (f) => h("code", { title: f.content_hash }, (f.content_hash || "").slice(0, 12) + "…") }] }),
+      { flush: true, foot: h("span.muted", {}, "Files live in the system of record's vault, addressed by content hash. A release seals the hashes of every file in its structure.") }));
   }
   if (tab === "history") {
     const r = await get(`/api/items/${enc(ref)}/history`);
@@ -153,13 +164,18 @@ async function structure(item, ctx, asOf) {
   const unit = h("input", { type: "number", placeholder: "unit", value: query.unit || "", "aria-label": "Unit effectivity", style: { width: "90px" } });
   const dt = h("input", { type: "date", value: query.date || "", "aria-label": "Date effectivity" });
   const apply = button("Apply", { size: "sm", onclick: () => go({ unit: unit.value, date: dt.value }) });
-  const controls = h("div.row", {}, h("span.small.muted", {}, "View"), viewSel, seg, h("span.small.muted", {}, "Effectivity"), unit, dt, apply);
+  const layout = query.layout === "table" ? "table" : "tree";
+  const layoutSeg = h("div.seg", { role: "group", "aria-label": "Layout" }, [["tree", "Tree"], ["table", "Table"]].map(([id, text]) =>
+    h("button", { type: "button", "aria-pressed": String(id === layout), onclick: () => go({ layout: id }) }, text)));
+  const controls = h("div.row", {}, layoutSeg, h("span.small.muted", {}, "View"), viewSel, seg, h("span.small.muted", {}, "Effectivity"), unit, dt, apply);
   let res;
   try {
     res = await get(`/api/items/${enc(ref)}/structure`, params);
   } catch (e) {
     return h("div.stack", {}, controls, notice("warn", "No structure", e.status === 404 ? "Nothing to show in this view and selection." : errorText(e)));
   }
+  const title = h("span", {}, `${viewLabel(view)} · ${selection === "WORKING" ? "working" : "released"}`, query.unit ? ` · unit ${query.unit}` : "", query.date ? ` · on ${query.date}` : "");
+  if (layout === "tree") return h("div.stack", {}, controls, structureTree(res, ref, view, title, ctx));
   const toNode = (n, key) => ({ key, ref: n.part_number || n.id, cells: [
     h("span.row", {}, h("a", { href: itemLink(n.part_number || n.id) }, n.part_number || n.id), labels(n.labels)),
     n.name || "—", n.qty !== undefined ? String(n.qty) : "", effectivity(n.effectivity) || h("span.muted", {}, "always"), n.station || "",
@@ -169,11 +185,75 @@ async function structure(item, ctx, asOf) {
     { label: "Effective" }, { label: "Station" }, { label: "Resolved from" }, { label: "Material" }, { label: "Mass" }], nodes: (res.tree.children || []).map((c, i) => toNode(c, String(i))),
     onActivate: (n) => navigate("/items/" + enc(n.ref)) });
   return h("div.stack", {}, controls,
-    card(h("span", {}, `${viewLabel(view)} · ${selection === "WORKING" ? "working" : "released"}`, query.unit ? ` · unit ${query.unit}` : "", query.date ? ` · on ${query.date}` : ""),
+    card(title,
       res.tree.children && res.tree.children.length ? grid.el : empty("No lines in this configuration."),
       { flush: true, action: h("div.row", {}, button("Expand all", { size: "sm", kind: "ghost", onclick: grid.expandAll }), button("Collapse", { size: "sm", kind: "ghost", onclick: grid.collapseAll }),
         h("a.small", { href: link("/compare", { root: ref }) }, "Compare…")),
         foot: h("span.muted", {}, `Resolved at commit ${res.csn}. Arrow keys move, → expands, ← collapses, Enter opens. Lines you may not see are not shown.`) }));
+}
+
+
+// The structure as a tree: the item at the root, every line a node with its type, revision, quantity, station and
+// effectivity; the selected node's details beside it (preview, properties, its place in the structure).
+const previews = new Map();
+function structureTree(res, ref, view, title, ctx) {
+  const plant = view.startsWith("manufacturing@");
+  const rev = (n) => n.revision ? tag(`rev ${n.revision}`, n.pinned ? "info" : "neutral",
+    n.pinned ? `Released ${n.pinned}` : `Last released revision ${n.revision}; the working item may have changed since`)
+    : n.type === "ManufacturingKit" ? null : tag("not released", "warn");      // a kit is released with its plant MBOM
+  const toNode = (n, key, path, total) => {
+    const pn = n.part_number || n.id;
+    const here = [...path, pn];
+    const qty = n.qty === undefined ? 1 : n.qty;
+    const eff = effectivity(n.effectivity);
+    const label = h("span.tv-label", {}, typeIcon(n.type), h("span.tv-pn", {}, pn), n.name ? h("span.tv-name", {}, n.name) : null,
+      n.qty !== undefined ? h("span.tv-qty", { title: "Quantity in its parent" }, `×${n.qty}`) : null, rev(n),
+      plant && n.station ? tag(`@ ${n.station}`, "neutral", "Station") : null, eff ? tag(eff, "warn", "Effectivity") : null, labels(n.labels));
+    return { key, ref: pn, node: n, path: here, total: total * qty, label, search: `${pn} ${n.name || ""}`,
+      children: (n.children || []).map((c, i) => toNode(c, `${key}.${i}`, here, total * qty)) };
+  };
+  const root = toNode(res.tree, "root", [], 1);
+  const details = h("div.tv-details");
+  const tree = treeView({ label: `Structure of ${ref}`, nodes: [root], onSelect: (t) => showDetails(details, t, ctx, plant),
+    onOpen: (t) => ctx.navigate("/items/" + enc(t.ref)) });
+  const findBox = h("input.tv-find", { type: "search", placeholder: "Find in structure", "aria-label": "Find in structure" });
+  const found = h("span.small.muted");
+  findBox.addEventListener("input", () => { const n = tree.find(findBox.value); found.textContent = findBox.value.trim() ? `${n} found` : ""; });
+  const head = h("div.row", {}, findBox, found);
+  const treeCard = card(title, h("div.tv-wrap", {}, tree.el), { flush: true,
+    action: h("div.row", {}, button("Expand all", { size: "sm", kind: "ghost", onclick: tree.expandAll }), button("Collapse", { size: "sm", kind: "ghost", onclick: tree.collapseAll }),
+      h("a.small", { href: link("/compare", { root: ref }) }, "Compare…")),
+    foot: h("span.muted", {}, `Resolved at commit ${res.csn}. Click a node for its details; double-click or Enter opens it. Arrow keys move, → expands, ← collapses. Lines you may not see are not shown.`) });
+  queueMicrotask(() => tree.select("root"));
+  return h("div.stack", {}, head, h("div.tv-layout", {}, treeCard, details));
+}
+
+async function showDetails(box, t, ctx, plant) {
+  const n = t.node;
+  const pn = t.ref;
+  const img = h("div.tv-preview");
+  const facts = [["Type", n.type || "—"],
+    ["Revision", n.pinned ? h("span", {}, `${n.revision || "—"} · `, h("code", {}, n.pinned)) : n.revision ? `${n.revision} (last released; working item)` : "not released"],
+    ["Name", n.name || "—"], ["Material", value(n.material)], ["Mass", n.mass ? value(n.mass) : "—"]];
+  if (t.path.length > 1) {
+    facts.push(["Quantity", `${n.qty ?? 1} in ${t.path[t.path.length - 2]}`]);
+    if (t.path.length > 2) facts.push(["Total in " + t.path[0], String(t.total)]);
+    facts.push(["Effective", effectivity(n.effectivity) || "always"]);
+    if (plant) facts.push(["Station", n.station || "—"]);
+  }
+  if ((n.children || []).length) facts.push(["Lines below", String(n.children.length)]);
+  mount(box, card(h("span.row", {}, typeIcon(n.type), h("strong", {}, pn)), h("div.stack", {}, img,
+    h("div.tv-path", {}, t.path.map((p, i) => [i ? h("span.muted", {}, " › ") : null, h("a", { href: itemLink(p) }, p)])),
+    kv(facts), labels(n.labels)),
+    { action: h("div.row", {}, h("a.btn.sm", { href: itemLink(pn) }, "Open item"),
+      h("a.btn.sm.ghost", { href: link("/items/" + enc(pn), { tab: "where" }) }, "Where used")) }));
+  try {
+    if (!previews.has(pn)) previews.set(pn, get(`/api/items/${enc(pn)}`).then((it) =>
+      (it.files || []).find((f) => f.format === "png" && f.role === "rendition") || null).catch(() => null));
+    const png = await previews.get(pn);
+    if (png && box.contains(img)) mount(img, h("img", { src: `/api/files/${png.id}/content`, alt: `Preview of ${pn}`, loading: "lazy" }));
+    else if (box.contains(img)) img.remove();
+  } catch { img.remove(); }
 }
 
 // ------------------------------------------------------------------ drafting a change from the item page
@@ -212,4 +292,13 @@ export function draftDialog(ctx, item, intent) {
           h("span.hint", {}, openChanges.length ? "Released content changes only under a change in implementation." : "No change in implementation names this item."))),
       form.el, status),
     actions: [button("Cancel", { onclick: () => d.close() }), go] });
+}
+
+// The item's preview image (a PNG rendition), and the mediated URL of any of its files.
+function previewOf(item) {
+  return (item.files || []).find((f) => f.role === "rendition" && f.format === "png");
+}
+
+function fileUrl(f, csn) {
+  return `/api/files/${f.id}/content${csn ? `?csn=${csn}` : ""}`;   // "as of": the file as it was at that commit
 }

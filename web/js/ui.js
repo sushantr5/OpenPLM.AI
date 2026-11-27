@@ -194,6 +194,102 @@ export function treegrid({ columns, nodes, onActivate, label, expandDepth = 2 })
     collapseAll: () => { rows.forEach((r) => r.hasAttribute("aria-expanded") && r.setAttribute("aria-expanded", "false")); sync(); } };
 }
 
+// ------------------------------------------------------------------ structure tree (WAI-ARIA tree pattern)
+const SVG = "http://www.w3.org/2000/svg";
+const ICONS = {        // 16x16 line icons by item type
+  Assembly: ["M2 5.5 8 2.5l6 3-6 3-6-3Z", "M2 5.5v5l6 3 6-3v-5", "M8 8.5v5"],
+  MechanicalPart: ["M3 4.5 8 2l5 2.5v7L8 14l-5-2.5v-7Z", "M3 4.5 8 7l5-2.5", "M8 7v7"],
+  ManufacturingKit: ["M2.5 5h11v8.5h-11Z", "M2.5 5 4 2.5h8L13.5 5", "M6.5 7.5h3"],
+  Document: ["M4 1.5h5.5L12.5 4.5v10h-8.5Z", "M9.5 1.5v3h3", "M6 8h4.5M6 10.5h4.5"],
+};
+export function typeIcon(type) {
+  const paths = ICONS[type] || ["M8 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"];
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("class", `tv-icon tv-icon-${(type || "item").toLowerCase()}`);
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const p = document.createElementNS(SVG, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+// nodes: [{ key, label (Node), children: [...] }]. onSelect(node) when selection moves; onOpen(node) on Enter or
+// double-click. Returns { el, expandAll, collapseAll, find(text) -> number of matches, select(key) }.
+export function treeView({ nodes, onSelect, onOpen, label, expandDepth = 3 }) {
+  const items = [];
+  const rootList = h("ul.tv", { role: "tree", "aria-label": label || "Structure" });
+  function build(list, ul, level, parent) {
+    list.forEach((n, i) => {
+      const hasKids = !!(n.children && n.children.length);
+      const li = h("li.tv-item", { role: "treeitem", tabindex: "-1", "aria-level": String(level), "aria-setsize": String(list.length),
+        "aria-posinset": String(i + 1), "aria-selected": "false", "aria-expanded": hasKids ? String(level < expandDepth) : null });
+      const toggle = hasKids ? h("span.tv-toggle", { "aria-hidden": "true", onclick: (e) => { e.stopPropagation(); setOpen(li, li.getAttribute("aria-expanded") !== "true"); } })
+        : h("span.tv-toggle.leaf", { "aria-hidden": "true" });
+      const row = h("div.tv-row", { onclick: (e) => { e.stopPropagation(); select(li, true); }, ondblclick: (e) => { e.stopPropagation(); onOpen && onOpen(n); } }, toggle, n.label);
+      li.append(row);
+      li._node = n; li._parent = parent; li._row = row;
+      items.push(li);
+      ul.append(li);
+      if (hasKids) {
+        const group = h("ul.tv-group", { role: "group" });
+        li.append(group);
+        build(n.children, group, level + 1, li);
+      }
+    });
+  }
+  build(nodes, rootList, 1, null);
+  const isVisible = (li) => { let p = li._parent; while (p) { if (p.getAttribute("aria-expanded") !== "true") return false; p = p._parent; } return true; };
+  const visible = () => items.filter(isVisible);
+  function setOpen(li, open) { if (li.hasAttribute("aria-expanded")) li.setAttribute("aria-expanded", String(open)); }
+  let current = null;
+  function select(li, focus) {
+    if (current) { current.setAttribute("aria-selected", "false"); current.tabIndex = -1; }
+    current = li;
+    li.setAttribute("aria-selected", "true");
+    li.tabIndex = 0;
+    if (focus) li.focus({ preventScroll: false });
+    onSelect && onSelect(li._node);
+  }
+  rootList.addEventListener("keydown", (e) => {
+    const li = e.target.closest("li.tv-item");
+    if (!li) return;
+    const vis = visible();
+    const i = vis.indexOf(li);
+    const exp = li.getAttribute("aria-expanded");
+    const keys = {
+      ArrowDown: () => vis[i + 1] && select(vis[i + 1], true),
+      ArrowUp: () => vis[i - 1] && select(vis[i - 1], true),
+      ArrowRight: () => (exp === "false" ? setOpen(li, true) : exp === "true" && vis[i + 1] && select(vis[i + 1], true)),
+      ArrowLeft: () => (exp === "true" ? setOpen(li, false) : li._parent && select(li._parent, true)),
+      Home: () => select(vis[0], true),
+      End: () => select(vis[vis.length - 1], true),
+      Enter: () => onOpen && onOpen(li._node),
+      "*": () => items.filter((x) => x._parent === li._parent).forEach((x) => setOpen(x, true)),
+    };
+    if (keys[e.key]) { e.preventDefault(); e.stopPropagation(); keys[e.key](); }
+  });
+  if (items[0]) items[0].tabIndex = 0;
+  function find(text) {
+    const q = (text || "").trim().toLowerCase();
+    let hits = 0;
+    items.forEach((li) => {
+      const match = !!q && (li._node.search || "").toLowerCase().includes(q);
+      li._row.classList.toggle("tv-hit", match);
+      if (match) { hits++; let p = li._parent; while (p) { setOpen(p, true); p = p._parent; } }
+    });
+    const first = items.find((li) => li._row.classList.contains("tv-hit"));
+    if (first) { select(first, false); first._row.scrollIntoView({ block: "nearest" }); }
+    return hits;
+  }
+  return { el: rootList,
+    expandAll: () => items.forEach((li) => setOpen(li, true)),
+    collapseAll: () => items.forEach((li) => li._parent && setOpen(li, false)),
+    find, select: (key) => { const li = items.find((x) => x._node.key === key); if (li) select(li, false); } };
+}
+
 // ------------------------------------------------------------------ dialogs and toasts
 export function dialog({ title, intro, body, actions, wide }) {
   const previous = document.activeElement;

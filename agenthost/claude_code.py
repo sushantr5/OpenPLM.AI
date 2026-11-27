@@ -26,7 +26,7 @@ import uuid
 from .claude import SYSTEM, tools
 from .runtime import Call, HandBack, Thought, Wait
 
-MAX_CALLS = 40
+MAX_CALLS = 40                 # fallback when a brief names no limit
 BRIDGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bridge.py")
 
 
@@ -110,6 +110,8 @@ def _first_prompt(ctx):
     return (f"Your assignment (frozen at delegation): {json.dumps({k: b.get(k) for k in keys})}\n"
             f"Your capability: {json.dumps(b.get('capability'))}\n"
             + (f"Instructions from your delegator: {b['instructions']}\n" if b.get("instructions") else "")
+            + (f"You may make at most {b['max_calls']} tool calls in this run: plan your reading so you can still "
+               f"draft, dry-run, submit and hand back.\n" if b.get("max_calls") else "")
             + "Start with my_task and change_status, then do the work.")
 
 
@@ -178,10 +180,10 @@ def claude_code_loop(ctx, model, command):
                         slot.reply(True, "Recorded. Your run ends here; end your turn.")
                     continue
                 calls += 1
-                if calls > MAX_CALLS:
-                    slot.reply(False, f"Limit of {MAX_CALLS} tool calls reached for this run.")
+                if calls > (ctx.brief.get("max_calls") or MAX_CALLS):
+                    slot.reply(False, f"Limit of {ctx.brief.get('max_calls') or MAX_CALLS} tool calls reached for this run.")
                     final = "blocked"
-                    yield HandBack("blocked", f"The agent reached the limit of {MAX_CALLS} tool calls.")
+                    yield HandBack("blocked", f"The agent reached the limit of {ctx.brief.get('max_calls') or MAX_CALLS} tool calls.")
                     continue
                 r = yield Call(tool, args)
                 text = json.dumps(r.data, default=str)[:20000]

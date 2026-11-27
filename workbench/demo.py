@@ -36,7 +36,7 @@ def organisation(d, CH, onboarding=False):
     for p in people:
         d.add_principal(p, "human", org="org:acme", us_person=True)
     d.define_role("ChangeBoard@X", [["change_board", "program:X"]])
-    d.define_role("ConfigMgmt@X", [["configuration_management", "program:X"]])
+    d.define_role("ConfigMgmt@X", [["configuration_management", "program:X"], ["member", "program:X"]])
     d.define_role("PlantPlanner@B", [["planner", "plant:B"]])
     d.define_role("PlantMfgAuthority@B", [["manufacturing_authority", "plant:B"]])
     for p in BOARD:
@@ -54,6 +54,7 @@ def organisation(d, CH, onboarding=False):
     d.add_relation(CH.DRIVER, "change_driver", "program:X")
     if not onboarding:
         d.add_agent(PLANT_B_AGENT, "agentcfg:mbom-planner@3.1", "human:b.kumar", "org:acme")
+        d.add_agent("agent:mbom-planner#45", "agentcfg:mbom-planner@3.1", "human:j.ortiz", "org:acme")
 
 
 class Builder:
@@ -129,6 +130,11 @@ def build(path, engine_root=None, scenario="full"):
     b.step("human:j.ortiz", [("release", {"definition": "A-10", "view": "manufacturing@A",
                                           "accountable_to": "A-10:engineering:A"})], ["human:m.ali"], erp=True,
            purpose="release plant A MBOM")
+    from . import demo_cad
+    if demo_cad.available():                        # the CAD-managed assembly ASM-500 (docs/18) and its plant BOMs
+        demo_cad.build_assembly(b, k, ENG, DA)
+        if scenario != "onboarding":
+            demo_cad.plant_boms(b)
     clock["t"] += 2 * DAY
     b.step("human:admin1", [("schema_change", {"ops": [{"op": "add_process", "process": CH.CM_BASIC},
                                                        {"op": "set_change_control", "config": CONTROL}]})],
@@ -187,6 +193,10 @@ def build(path, engine_root=None, scenario="full"):
     proposal = driver.resync()[CH.find_change(k.view(), "ECN-203")]["proposal"]
     if proposal and proposal.get("change_set"):
         k.approve(proposal["change_set"], BOARD[0])                     # one of two board signatures so far
+
+    if demo_cad.available():                        # ECN-205: a CAD change for an agent (docs/18)
+        demo_cad.ecn_205(b, ENG, CM, BOARD, b.advance)
+        driver.resync()
 
     # Open work for the reviewers: an engineer's change under ECN-201 and an agent's draft.
     clock["t"] += DAY

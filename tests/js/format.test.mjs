@@ -38,6 +38,8 @@ test("values and views", () => {
   assert.equal(value({ value: 0.3, unit: "kg" }), "0.3 kg");
   assert.equal(value(null), "—");
   assert.equal(value(["itar"]), "itar");
+  assert.equal(value([{ representation: "e:12ab", content_hash: "0123456789abcdef" }, { hidden: true }]),
+    "e:12ab @ 0123456789ab, a hidden file");                   // CAD file references, not [object Object]
   assert.equal(viewLabel("manufacturing@B"), "Plant B");
   assert.equal(plural(1, "line"), "1 line");
   assert.equal(plural(2, "line"), "2 lines");
