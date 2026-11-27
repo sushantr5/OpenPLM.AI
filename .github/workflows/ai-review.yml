@@ -1,0 +1,57 @@
+# Layer 2: AI review on every PR from this repository — parallel bug hunters, verifier vote, round cap.
+# Public repo: PRs from forks get no secrets, so the review is skipped there (the job still reports, as
+# skipped); the maintainer can review a fork PR by pushing its branch here first.
+# Make the `ai-review` job a REQUIRED status check and turn on
+# "Require conversation resolution before merging" so every finding gets fixed or answered.
+#
+# Alternative on Claude Team/Enterprise: the managed "Code Review for Claude Code" does the
+# hunt+verify part for you (Quick/Standard/Deep). It never blocks, so you would keep a small job
+# that reads its check-run severity line and fails on important findings.
+name: ai-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ai-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Already reviewed on the PR
+        if: github.event_name == 'merge_group'
+        run: echo "AI review ran on the pull request; merge queue only re-runs CI."
+      - name: Fork PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: echo "::notice::PR from a fork - no AI review (no secrets for forks). The maintainer reviews it."
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          node-version: "24"
+      - name: Install Claude Code
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          pip install pyyaml
+      - name: Review
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          MAX_REVIEW_ROUNDS: "3"
+          CLAUDE_MODEL: claude-sonnet-5-5
+        run: python .github/scripts/ai_review.py

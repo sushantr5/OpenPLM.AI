@@ -1,0 +1,59 @@
+# Layer 7: the learning loop, every night.
+#   reviewer-evals — score the AI reviewer against past incidents; fails if a prompt/model change made it worse
+#   bug-hunt       — agents sweep recently changed code for bugs that predate the reviewer, open issues
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+
+jobs:
+  reviewer-evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: |
+          npm install -g @anthropic-ai/claude-code
+          pip install pyyaml
+      - env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CLAUDE_MODEL: claude-sonnet-5-5
+        run: python .github/scripts/reviewer_evals.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reviewer-evals
+          path: evals/latest.json
+
+  bug-hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: "--max-turns 80"
+          prompt: |
+            Nightly bug hunt. List files changed on main in the last 7 days (`git log --since=7.days --name-only`).
+            Pick the 10 riskiest by .github/risk-policy.yml. Also run `python .github/scripts/traceability.py` and
+            open ONE issue (label `agent:found`) listing its gaps if there is none open yet. For those files, launch `bug-hunter` subagents in
+            parallel, then 3 `finding-verifier` subagents per finding; keep findings with at least 2 REAL votes.
+            For each surviving important finding, open ONE GitHub issue (public: no secrets, no exploit steps beyond what is needed; check for duplicates first with
+            `gh issue list --label agent:found`) labelled `agent:found`, with file:line, failure scenario and a
+            suggested fix. Open at most 5 issues. Do not change code.
