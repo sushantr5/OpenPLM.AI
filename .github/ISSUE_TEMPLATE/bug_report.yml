@@ -1,0 +1,58 @@
+name: Bug report
+description: Something does not work as described.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems go to [a private report](https://github.com/sushantr5/OpenPLM.AI/security/advisories/new), not here.**
+        Please do not paste confidential engineering data.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Engine (sor)
+        - Workbench (web UI or API)
+        - Agent host or planners
+        - CAD connector or FreeCAD adapter
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: For the workbench, say which person you signed in as and which page you were on.
+      placeholder: |
+        1. python -m workbench serve
+        2. Sign in as ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output or logs
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Operating system, Python version, SQLite or PostgreSQL, browser, FreeCAD version if relevant.
+      placeholder: "Windows 11, Python 3.12, SQLite, Edge 131"
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Output of `git rev-parse --short HEAD`.

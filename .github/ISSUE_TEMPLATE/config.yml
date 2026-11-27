@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/sushantr5/OpenPLM.AI/security/advisories/new
+    about: Report security problems privately, not as a public issue.
+  - name: Licensing (AGPL-3.0 and commercial)
+    url: https://github.com/sushantr5/OpenPLM.AI/blob/main/COMMERCIAL.md
+    about: When you need a commercial license, and how the dual license works.

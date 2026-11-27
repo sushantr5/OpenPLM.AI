@@ -25,8 +25,8 @@ If you are unsure, ask: the answer is free.
 - early access to new features, and help with integration (CAD, ERP, existing PLM systems).
 
 ## How to ask
-Open an issue titled **"Commercial license"** on [github.com/sushantr5/OpenPLM.AI](https://github.com/sushantr5/OpenPLM.AI/issues)
-or contact [@sushantr5](https://github.com/sushantr5) on GitHub. Say who you are, how you plan to use OpenPLM.AI, and
+Open a [**Commercial license** issue](https://github.com/sushantr5/OpenPLM.AI/issues/new?template=commercial_license.yml)
+(it is public, so share only what you are happy to make public) or contact [@sushantr5](https://github.com/sushantr5) on GitHub. Say who you are, how you plan to use OpenPLM.AI, and
 roughly how many users or sites; the rest is handled privately.
 
 ## Why dual licensing

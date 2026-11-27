@@ -1,0 +1,40 @@
+name: Commercial license
+description: Ask about a commercial license (use OpenPLM.AI without the AGPL-3.0's obligations).
+title: "Commercial license: "
+labels: ["commercial"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        See [COMMERCIAL.md](https://github.com/sushantr5/OpenPLM.AI/blob/main/COMMERCIAL.md) for when a commercial license is needed.
+        **This issue is public.** Share only what you are happy to make public; the rest is handled privately once we are in touch.
+  - type: input
+    id: who
+    attributes:
+      label: Organisation
+      description: Your company or organisation, or "individual".
+    validations:
+      required: true
+  - type: dropdown
+    id: use
+    attributes:
+      label: Intended use
+      multiple: true
+      options:
+        - Embed in a proprietary product
+        - Offer as a hosted or SaaS service
+        - Internal use where company policy does not allow AGPL
+        - Integration with an existing PLM, ERP or CAD system
+        - Support, services or something else
+    validations:
+      required: true
+  - type: input
+    id: scale
+    attributes:
+      label: Rough scale
+      description: Users, plants or sites, if you can say.
+  - type: input
+    id: contact
+    attributes:
+      label: How should we contact you privately?
+      description: Optional. For example "via my GitHub profile". Do not post personal email addresses or phone numbers here unless you want them public.

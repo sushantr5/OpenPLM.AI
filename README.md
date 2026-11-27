@@ -124,7 +124,8 @@ OpenPLM.AI is **dual-licensed**:
 - **Commercial:** for building OpenPLM.AI into proprietary products or services without the AGPL's obligations, a
   commercial license is available from the copyright holder. See [COMMERCIAL.md](COMMERCIAL.md).
 
-Contributions need the [contributor license agreement](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions need the [contributor license agreement](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
 Every source file carries an `SPDX-License-Identifier: AGPL-3.0-only` header (`tools/add_license_headers.py --check`).
 
 Copyright © 2026 Sushant Raut. "OpenPLM.AI" is the project's name and is not licensed for use as a trademark.

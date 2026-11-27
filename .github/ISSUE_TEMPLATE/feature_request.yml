@@ -1,0 +1,29 @@
+name: Feature or idea
+description: Suggest a capability, an improvement or an engineering use case.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+      description: Describe the engineering situation (for example a change process, a plant BOM, a CAD workflow, an agent task).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you handle it today, or what else did you consider?
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Fit with the project's principles
+      options:
+        - label: The idea keeps every write to the record inside a change set that people with authority sign.
+          required: false
