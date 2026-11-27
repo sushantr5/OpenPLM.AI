@@ -74,7 +74,7 @@ class Sessions:
 
 def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SoRWorkbench/0.1"
+        server_version = "OpenPLM.AI/0.1"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):            # quiet by default; --verbose turns logging on

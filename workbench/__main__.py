@@ -55,7 +55,7 @@ def main(argv=None):
               agent_pace=a.agent_pace)
     httpd = serve(app, a.host, a.port)
     app.start_timer()
-    print(f"SoR Workbench on http://{a.host}:{a.port}  (engine: {root}; record: {a.db})")
+    print(f"OpenPLM.AI on http://{a.host}:{a.port}  (engine: {root}; record: {a.db})")
     print("Development sign-in only: anyone who can reach this port can act as any person. Keep it on localhost.")
     try:
         httpd.serve_forever()

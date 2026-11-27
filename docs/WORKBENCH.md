@@ -115,7 +115,7 @@ People check models out and in from inside their CAD tool through the same engin
   models, STEP and preview renditions, masses with provenance, the assembly's references and BOM, children-first
   releases), dry-runs and submits it; commit, after the signatures, returns the leases.
 - `connectors/freecad/` is the FreeCAD panel (an add-on: copy or link the folder into FreeCAD's `Mod` folder, then
-  Tools -> System of Record, or `import sor_freecad; sor_freecad.show("http://127.0.0.1:8765")` from FreeCAD's Python
+  Tools -> OpenPLM.AI, or `import sor_freecad; sor_freecad.show("http://127.0.0.1:8765")` from FreeCAD's Python
   console with that folder on `sys.path`).
 - Routes it uses besides the change-set routes: `POST /api/blobs` (raw upload), `POST /api/files/{rep}/lease`,
   `POST /api/files/{rep}/lease/release`.

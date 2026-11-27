@@ -92,8 +92,8 @@ function shell() {
     onclick: async () => { await del("/api/session"); store.set("asOf", null); location.hash = ""; location.reload(); } });
   const asOf = asOfControl();
   const top = h("header.topbar", {},
-    h("a.brand", { href: "#/home", "aria-label": "SoR Workbench home" }, h("span.brand-mark", { "aria-hidden": "true" }, h("span")),
-      h("span", {}, "SoR Workbench", h("small", {}, "agent-native PLM"))),
+    h("a.brand", { href: "#/home", "aria-label": "OpenPLM.AI home" }, h("span.brand-mark", { "aria-hidden": "true" }, h("span")),
+      h("span", {}, "OpenPLM.AI", h("small", {}, "agent-native PLM"))),
     search, h("div.spacer"), asOf,
     h("span.dev-flag", { title: "No authentication: anyone who reaches this port can act as anyone. Local research use only." }, "DEV SIGN-IN"),
     theme,
@@ -203,7 +203,7 @@ async function route() {
     mount(mainEl, h("div.page", {}, el));
     mainEl.scrollTop = 0;
     const title = mainEl.querySelector("h1");
-    document.title = `${title ? title.textContent + " · " : ""}SoR Workbench`;
+    document.title = `${title ? title.textContent + " · " : ""}OpenPLM.AI`;
   } catch (e) {
     if (seq !== routeSeq) return;
     const hidden = e.status === 404;

@@ -20,7 +20,7 @@ export async function render({ onSignedIn }) {
   };
   return h("div.signin", {},
     h("div.row", {}, h("span.brand-mark", { "aria-hidden": "true", style: { width: "34px", height: "34px" } }, h("span")),
-      h("div", {}, h("h1", {}, "SoR Workbench"), h("div.muted", {}, "A workbench for the agent-native PLM system of record"))),
+      h("div", {}, h("h1", {}, "OpenPLM.AI"), h("div.muted", {}, "The agent-native PLM system of record"))),
     h("div", { style: { marginTop: "16px" } }, notice("warn", "Development sign-in",
       "Choose who you are. There is no password: this is a local research tool. What you see and may do is decided by the engine for that person.")),
     h("div.people", {}, principals.map((p) => h("button.person-card", { onclick: () => pick(p.principal), disabled: p.disabled },

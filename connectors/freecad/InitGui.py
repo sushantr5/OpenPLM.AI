@@ -1,4 +1,4 @@
-"""FreeCAD add-on entry: adds "System of Record" to FreeCAD's Tools menu (connectors/freecad/sor_freecad.py)."""
+"""FreeCAD add-on entry: adds "OpenPLM.AI" to FreeCAD's Tools menu (connectors/freecad/sor_freecad.py)."""
 import FreeCADGui as Gui
 
 try:
@@ -9,7 +9,7 @@ except ImportError:
 
 class _ShowSoR:
     def GetResources(self):
-        return {"MenuText": "System of Record", "ToolTip": "Check items out of and into the system of record"}
+        return {"MenuText": "OpenPLM.AI", "ToolTip": "Check items out of and into OpenPLM.AI"}
 
     def Activated(self):
         import sor_freecad
@@ -26,7 +26,7 @@ def _add_to_tools_menu():
     mw = Gui.getMainWindow()
     for action in mw.menuBar().actions():
         if action.text().replace("&", "") == "Tools" and action.menu() is not None:
-            item = action.menu().addAction("System of Record")
+            item = action.menu().addAction("OpenPLM.AI")
             item.triggered.connect(lambda: Gui.runCommand("SoR_Show"))
             return
 

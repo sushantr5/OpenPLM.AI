@@ -21,7 +21,7 @@ import sys
 import FreeCAD as App
 import FreeCADGui as Gui
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the sor-workbench folder
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repository root
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
@@ -88,7 +88,7 @@ def tidy(doc):
 # ------------------------------------------------------------------------------------------------ the panel
 class Panel(QtWidgets.QDockWidget):
     def __init__(self, base, workspace_root):
-        super().__init__("System of Record")
+        super().__init__("OpenPLM.AI")
         self.setObjectName("SoRConnector")
         self.client, self.ws, self.root = Client(base), None, workspace_root
         self.cad = FreeCadSession()
