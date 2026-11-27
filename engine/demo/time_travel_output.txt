@@ -1,0 +1,65 @@
+1. The structure as recorded on 2027-03-31 (as_of = record time)
+  A-10 Actuator Assembly   [record as of commit 4]
+   12 x F-8    Fastener M6x20  (pinned F-8:engineering:A)
+    1 x H-100  Housing, machined
+    2 x P-100  Bracket
+    1 x S-3    Shaft sub-assembly
+        2 x B-2    Bearing
+        1 x SH-1   Shaft
+    1 x S-7    Sensor module
+
+2. Today's record, filtered by build date (date = date effectivity)
+   builds on 2027-06-30:
+  A-10 Actuator Assembly   [record as of commit 7]
+   12 x F-8    Fastener M6x20  (pinned F-8:engineering:A)
+    1 x H-100  Housing, machined
+    2 x P-100  Bracket
+    2 x S-3    Shaft sub-assembly
+        2 x B-2    Bearing
+        1 x SH-1   Shaft
+   builds on 2027-07-01:
+  A-10 Actuator Assembly   [record as of commit 7]
+   12 x F-8    Fastener M6x20  (pinned F-8:engineering:A)
+    1 x H-100  Housing, machined
+    2 x P-200  Bracket, reinforced
+    2 x S-3    Shaft sub-assembly
+        2 x B-2    Bearing
+        1 x SH-1   Shaft
+
+3. Both axes: as known on 2027-05-01, what applied to builds on 2027-08-01?
+  A-10 Actuator Assembly   [record as of commit 6]
+   12 x F-8    Fastener M6x20  (pinned F-8:engineering:A)
+    1 x H-100  Housing, machined
+    2 x P-200  Bracket, reinforced
+    1 x S-3    Shaft sub-assembly
+        2 x B-2    Bearing
+        1 x SH-1   Shaft
+    1 x S-7    Sensor module
+
+4. Compare: the build configuration a year ago vs today (US engineer)
+  left  {"date": "2027-01-31", "as_of": "2027-01-31", "resolved_csn": 4}
+  right {"date": "2028-01-15", "resolved_csn": 7}
+  + A-10/P-200     qty 2
+  - A-10/P-100     qty 2
+  - A-10/S-7       qty 1
+  ~ A-10/S-3       {"qty": [1, 2]}
+  = 4 unchanged    compare_hash 8f71248c7196a00e...
+
+5. The same compare for a non-US engineer (ITAR sensor S-7 never appears)
+  left  {"date": "2027-01-31", "as_of": "2027-01-31", "resolved_csn": 4}
+  right {"date": "2028-01-15", "resolved_csn": 7}
+  + A-10/P-200     qty 2
+  - A-10/P-100     qty 2
+  ~ A-10/S-3       {"qty": [1, 2]}
+  = 4 unchanged    compare_hash 6e632109defb1266...
+
+6. Rolled-up quantities per part (mode = totals)
+  left  {"date": "2027-01-31", "as_of": "2027-01-31", "resolved_csn": 4}
+  right {"date": "2028-01-15", "resolved_csn": 7}
+  + P-200          qty 2
+  - P-100          qty 2
+  - S-7            qty 1
+  ~ B-2            {"qty": [2, 4]}
+  ~ S-3            {"qty": [1, 2]}
+  ~ SH-1           {"qty": [1, 2]}
+  = 2 unchanged    compare_hash f6994b42f7464865...

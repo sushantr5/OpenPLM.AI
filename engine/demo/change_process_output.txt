@@ -1,0 +1,121 @@
+====================================================================================================
+CONFIGURATION: stage model cm-basic@1.0 and change control for program X (one admin proposes, one approves)
+
+▶ Admin: register the stage model and switch on change control
+  human:admin1: risk T1 · needs admin(platform)
+  ✓ Committed at csn 5 · signed human:admin2 ✓
+
+▶ Design: new bracket P-200 (new items are free until their first release)
+  human:e.mueller: risk T2 · needs member(program:X), design_authority(program:X)
+  ✓ Committed at csn 6 · signed human:r.chen ✓ · releases ['P-200:engineering:A']
+
+====================================================================================================
+1. DRAFT  ECN-201: P-200 replaces P-100 in A-10 for builds from 2027-07-01
+
+▶ Engineer: create ECN-201 with one line (engineering, plant A, plant B)
+  human:e.mueller: risk T0 · needs nothing (author's own commit)
+  ✓ Committed at csn 7
+
+▶ Engineer: submit
+  human:e.mueller under ECN-201: risk T0 · needs nothing (author's own commit)
+  ✓ Committed at csn 8
+
+====================================================================================================
+2. ANALYSIS
+
+▶ Agent (capability scoped to the change): record the impact analysis
+  agent:change-analyst#3: risk T1 · needs member(program:X)
+  ✓ Committed at csn 9 · signed human:r.chen ✓
+
+▶ Engineer: try to supersede before the decision
+  human:e.mueller under ECN-201: risk T2 · needs design_authority(program:X)
+  ✗ change.authorized: ECN-201 is in stage analysis: released content changes only under a change in its implementation stage
+
+▶ Configuration management: classify major, full track (recorded as the classifier)
+  human:c.meyer: risk T0 · needs nothing (author's own commit)
+  ✓ Committed at csn 10
+
+▶ Engineer: propose for decision
+  human:e.mueller under ECN-201: risk T0 · needs nothing (author's own commit)
+  ✓ Committed at csn 11
+
+====================================================================================================
+3. DECISION  (the driver drafts the disposition; the board signs it)
+  driver: opened work:69408aae0eead89f for team:change-office: ECN-201: obtain approvals for approve: change_board(program:X) x2
+  driver: approve → UnderReview (cs:24c45e7874c4)
+  board: human:b.one and human:b.two approve, human:b.three dissents (recorded, not counted)
+  driver: approve → Committed (cs:24c45e7874c4)
+
+====================================================================================================
+4. ENGINEERING  (under the approved change, within its line)
+  driver: opened work:bd215336766c41a0 for group:design-x: release A-10 in engineering under ECN-201
+  driver: opened work:b5cc849b9b3ae777 for team:plant-a: release A-10 in manufacturing@A under ECN-201
+  driver: opened work:23b6d2986c0a9245 for team:plant-b: release A-10 in manufacturing@B under ECN-201
+
+▶ Engineer: supersede P-100 → P-200 in A-10 from 2027-07-01
+  human:e.mueller under ECN-201: risk T2 · needs design_authority(program:X)
+  ✓ Committed at csn 13 · signed human:r.chen ✓
+
+▶ Engineer: release EBOM A-10/B
+  human:e.mueller under ECN-201: risk T2 · needs design_authority(program:X)
+  ✓ Committed at csn 14 · signed human:r.chen ✓ · releases ['A-10:engineering:B']
+  driver: done work:bd215336766c41a0 (satisfied by release A-10:engineering:B)
+
+====================================================================================================
+5. PLANTS
+
+▶ Plant A: derive MBOM@A from A-10/B
+  human:j.ortiz under ECN-201: risk T1 · needs manufacturing_authority(plant:A)
+  ✓ Committed at csn 15 · signed human:m.ali ✓
+
+▶ Plant A: release MBOM@A
+  human:j.ortiz under ECN-201: risk T2 · needs manufacturing_authority(plant:A)
+  ✓ Committed at csn 16 · signed human:m.ali ✓ · releases ['A-10:manufacturing@A:A']
+  driver: done work:b5cc849b9b3ae777 (satisfied by release A-10:manufacturing@A:A)
+
+  … 31 days later
+  driver: opened work:b3735703a909b2df for team:change-office: overdue since 2027-02-14: team:plant-b: release A-10 in manufacturing@B under ECN-201
+
+  change_status (as the design authority sees it):
+    ECN-201  stage implementation  (cm-basic@1.0)  due 2027-02-14  OVERDUE
+      line supersede P-100 -> P-200 in A-10
+        engineering       implemented    A-10:engineering:B  (cs:9ac6c91f4b8a)
+        manufacturing@A   implemented    A-10:manufacturing@A:A  (cs:bb3c9fdd1715)
+        manufacturing@B   pending        work:23b6d2986c0a9245 (team:plant-b, open, due 2027-02-14)  OVERDUE
+      next: implemented   lines_implemented UNSATISFIED (A-10 not released in manufacturing@B under ECN-201)   work_closed ok
+
+▶ Plant B: derive MBOM@B from A-10/B
+  human:b.kumar under ECN-201: risk T1 · needs manufacturing_authority(plant:B)
+  ✓ Committed at csn 17 · signed human:b.weber ✓
+
+▶ Plant B: release MBOM@B
+  human:b.kumar under ECN-201: risk T2 · needs manufacturing_authority(plant:B)
+  ✓ Committed at csn 18 · signed human:b.weber ✓ · releases ['A-10:manufacturing@B:A']
+  driver: done work:b3735703a909b2df (resolved: the overdue work is no longer open)
+  driver: done work:23b6d2986c0a9245 (satisfied by release A-10:manufacturing@B:A)
+  driver: implemented → Committed (cs:f63381438ca7)
+
+====================================================================================================
+6. VERIFICATION AND CLOSURE
+  driver: opened work:d69c746e1cbf3699 for team:quality: ECN-201: record verification evidence with result pass for line A-10
+
+▶ Quality: first-article verification
+  human:q.nguyen: risk T1 · needs design_authority(program:X)
+  ✓ Committed at csn 20 · signed human:r.chen ✓
+  driver: opened work:ada3f2bfdbacb237 for team:change-office: ECN-201: obtain approvals for close: configuration_management(program:X) x1
+  driver: done work:d69c746e1cbf3699 (satisfied)
+  driver: close → UnderReview (cs:d6a94c0ac1f7)
+  configuration management: human:c.meyer signs the closure
+  driver: close → Committed (cs:d6a94c0ac1f7)
+
+====================================================================================================
+RESULTS
+  csn   7  create       → draft           by human:e.mueller; signed: —
+  csn   8  submit       → analysis        by human:e.mueller; signed: —
+  csn  11  propose      → decision        by human:e.mueller; signed: —
+  csn  12  approve      → implementation  by svc:change-driver; signed: human:b.one, human:b.three (dissent), human:b.two
+  csn  19  implemented  → verification    by svc:change-driver; signed: —
+  csn  21  close        → closed          by svc:change-driver; signed: human:c.meyer
+  sealed change record: csn 21, hash 5aa7443e3e80b0d8…
+  work items: 6 change done, 1 escalation done
+  history verifies: True (21 commits)

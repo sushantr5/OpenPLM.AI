@@ -1,0 +1,195 @@
+====================================================================================================
+CONFIGURATION — schema, rules and plant B organization (governed: one admin proposes, another approves)
+
+▶ Admin: part/BOM-line properties, drawing gate, plant reactions
+  change set cs:241a3dd7050b  by human:admin1   purpose: CFG-7
+  dry run: 1 ops · risk T1 · needs: admin + platform
+  diff: 
+  ✓ Committed at csn 5, approved by human:admin2
+
+▶ Plant A planner: kits for A-20
+  change set cs:253dd0e9c6f4  by human:j.ortiz   purpose: CFG-7
+  dry run: 12 ops · risk T1 · needs: manufacturing_authority + plant:A
+  diff: creates 2 ManufacturingKit
+  ✓ Committed at csn 6, approved by human:m.ali
+
+▶ Plant B planner: one complete kit for A-20
+  change set cs:2bc7bae711ad  by human:b.kumar   purpose: CFG-7
+  dry run: 6 ops · risk T1 · needs: manufacturing_authority + plant:B
+  diff: creates 1 ManufacturingKit
+  ✓ Committed at csn 7, approved by human:b.weber
+
+====================================================================================================
+ECN-101: new actuator A-20, built in plants A and B
+
+▶ Design: parts (part properties) and the EBOM (BOM-line properties)
+  change set cs:261692825b7b  by human:e.mueller   purpose: ECN-101
+  dry run: 78 ops · risk T1 · needs: member + program:X
+  diff: creates 2 Assembly · creates 3 MechanicalPart · creates 6 Usage
+  ✓ Committed at csn 8, approved by human:r.chen
+
+  Part properties (facts about each definition):
+  P-300   Bracket                          material Al 6061-T6   finish anodized     drawing DRW-300  mass 0.3 kg
+  P-301   Cover plate                      material Steel S235   finish powder-coat  drawing —        mass 0.45 kg
+  C-243   Threadlocker, medium strength    material —            finish none         drawing DS-243   mass 0.001 kg
+
+  EBOM (working) — BOM-line properties on each line:
+  A-20
+  ├─ P-300                    find 10 · qty 2 · units 1–∞ · torque_nm 9.5 · ref_designators ['BR1', 'BR2']
+  ├─ P-301                    find 20 · qty 1 · torque_nm 6.0
+  ├─ S-30                     find 30 · qty 1
+     ├─ SH-1                     find 10 · qty 1
+     ├─ B-2                      find 20 · qty 2
+  ├─ F-8:engineering:A        find 40 · qty 8 · torque_nm 9.5
+
+▶ Design: release the parts
+  change set cs:539c3a5adc04  by human:e.mueller   purpose: ECN-101
+  dry run: 4 ops · risk T2 · needs: design_authority + program:X
+  diff: 4 release(s)
+  ✗ finding gate:gate.drawing: P-301 lacks drawing_no (gate.drawing@1.0)
+  → stays a draft until fixed
+
+▶ Design: add the missing drawing number
+  change set cs:6dcebd0cbe8a  by human:e.mueller   purpose: ECN-101
+  dry run: 1 ops · risk T1 · needs: member + program:X
+  diff: updates 1 existing
+  ✓ Committed at csn 9, approved by human:r.chen
+
+▶ Design: release the parts (retry)
+  change set cs:d24615bbf661  by human:e.mueller   purpose: ECN-101
+  dry run: 4 ops · risk T2 · needs: design_authority + program:X
+  diff: 4 release(s)
+  ✓ Committed at csn 10, approved by human:r.chen  releases ['P-300:engineering:A', 'P-301:engineering:A', 'S-30:engineering:A', 'C-243:engineering:A']
+
+▶ Design: release EBOM A-20 (pins every child release, sealed by a Merkle root)
+  change set cs:e643dd257be4  by human:e.mueller   purpose: ECN-101
+  dry run: 1 ops · risk T2 · needs: design_authority + program:X
+  diff: 1 release(s)
+  will request work: team:plant-a — derive the plant A MBOM for the new EBOM release
+  will request work: team:plant-b — derive the plant B MBOM for the new EBOM release
+  ✓ Committed at csn 11, approved by human:r.chen  releases ['A-20:engineering:A']
+
+  work queue: team:plant-a → derive the plant A MBOM for the new EBOM release, team:plant-b → derive the plant B MBOM for the new EBOM release
+
+▶ Plant A (human planner): derive MBOM@A from EBOM A-20/A with plant A rules
+  change set cs:d40f7fe3bfb9  by human:j.ortiz   purpose: ECN-101
+  dry run: 51 ops · risk T1 · needs: manufacturing_authority + plant:A
+  diff: creates 4 Allocation · creates 6 Usage
+  ✓ Committed at csn 12, approved by human:m.ali
+
+▶ Plant A: MBOM-line properties (operations)
+  change set cs:91688c6ee0d4  by human:j.ortiz   purpose: ECN-101
+  dry run: 2 ops · risk T1 · needs: manufacturing_authority + plant:A
+  diff: updates 2 existing
+  ✓ Committed at csn 13, approved by human:m.ali
+
+▶ Plant B (AI agent under a capability): derive MBOM@B + a plant-only consumable line
+  change set cs:3189a34938dd  by agent:mbom-planner#B7   purpose: ECN-101
+  dry run: 54 ops · risk T1 · needs: manufacturing_authority + plant:B
+  diff: creates 4 Allocation · creates 6 Usage
+  ✓ Committed at csn 14, approved by human:b.weber
+
+▶ Plant A: release MBOM@A (accountable to EBOM A-20/A, ERP readiness)
+  change set cs:38c46a4456c4  by human:j.ortiz   purpose: ECN-101
+  dry run: 1 ops · risk T2 · needs: manufacturing_authority + plant:A, ERP readiness
+  diff: 1 release(s)
+  ✓ Committed at csn 15, approved by human:m.ali  releases ['A-20:manufacturing@A:A']
+
+▶ Plant B: release MBOM@B (agent drafts, plant B authority approves)
+  change set cs:138c23518a5a  by agent:mbom-planner#B7   purpose: ECN-101
+  dry run: 1 ops · risk T2 · needs: manufacturing_authority + plant:B, ERP readiness
+  diff: 1 release(s)
+  ✓ Committed at csn 16, approved by human:b.weber  releases ['A-20:manufacturing@B:A']
+
+  MBOM plant A — two kits:
+  A-20
+  ├─ KA-20-1                  qty 1 · operation OP10 bracket pre-assembly
+     ├─ P-300:engineering:A      find 10 · qty 2 · units 1–∞
+     ├─ P-301:engineering:A      find 20 · qty 1
+     ├─ F-8:engineering:A        find 40 · qty 8
+  ├─ KA-20-2                  qty 1 · operation OP20 drive build
+     ├─ S-30:engineering:A       find 30 · qty 1
+
+  MBOM plant B — one kit, S-30 at a station, plant-only consumable:
+  A-20
+  ├─ S-30:engineering:A       find 30 · qty 1 · station B-2
+  ├─ C-243:engineering:A      qty 1 · station B-1 · operation OP05 apply threadlocker
+  ├─ KB-20-1                  qty 1
+     ├─ P-300:engineering:A      find 10 · qty 2 · units 1–∞
+     ├─ P-301:engineering:A      find 20 · qty 1
+     ├─ F-8:engineering:A        find 40 · qty 8
+
+====================================================================================================
+ECN-102: replace bracket P-300 with reinforced P-310 from unit 1001
+
+▶ Design: new bracket P-310, released
+  change set cs:848f2db04a2e  by human:e.mueller   purpose: ECN-102
+  dry run: 11 ops · risk T2 · needs: member + program:X, design_authority + program:X
+  diff: creates 1 MechanicalPart · 1 release(s)
+  ✓ Committed at csn 17, approved by human:r.chen  releases ['P-310:engineering:A']
+
+▶ Design: supersede P-300 → P-310 in A-20 from unit 1001
+  change set cs:00f1b5a172a4  by human:e.mueller   purpose: ECN-102
+  dry run: 13 ops · risk T2 · needs: design_authority + program:X
+  diff: creates 1 Lineage · creates 1 Usage · updates 1 existing
+  ✓ Committed at csn 18, approved by human:r.chen
+
+▶ Design: release EBOM A-20/B
+  change set cs:d72e803ed0a6  by human:e.mueller   purpose: ECN-102
+  dry run: 1 ops · risk T2 · needs: design_authority + program:X
+  diff: 1 release(s)
+  will request work: team:plant-a — derive the plant A MBOM for the new EBOM release
+  will request work: team:plant-b — derive the plant B MBOM for the new EBOM release
+  ✓ Committed at csn 19, approved by human:r.chen  releases ['A-20:engineering:B']
+
+  work queue: team:plant-a → derive the plant A MBOM for the new EBOM release, team:plant-b → derive the plant B MBOM for the new EBOM release
+
+▶ Plant A: re-derive MBOM@A against A-20/B (desired state: unchanged lines stay, delta applied)
+  change set cs:909531ade0ef  by human:j.ortiz   purpose: ECN-102
+  dry run: 28 ops · risk T1 · needs: manufacturing_authority + plant:A
+  diff: creates 5 Allocation · creates 1 Usage · updates 1 existing
+  ✓ Committed at csn 20, approved by human:m.ali
+
+▶ Plant B (agent): re-derive MBOM@B against A-20/B
+  change set cs:04e797d56b9b  by agent:mbom-planner#B7   purpose: ECN-102
+  dry run: 28 ops · risk T1 · needs: manufacturing_authority + plant:B
+  diff: creates 5 Allocation · creates 1 Usage · updates 1 existing
+  ✓ Committed at csn 21, approved by human:b.weber
+
+▶ Plant A: release MBOM@A rev B
+  change set cs:3c9d87448d7e  by human:j.ortiz   purpose: ECN-102
+  dry run: 1 ops · risk T2 · needs: manufacturing_authority + plant:A, ERP readiness
+  diff: 1 release(s)
+  ✓ Committed at csn 22, approved by human:m.ali  releases ['A-20:manufacturing@A:B']
+
+▶ Plant B: release MBOM@B rev B
+  change set cs:60347524f3cc  by agent:mbom-planner#B7   purpose: ECN-102
+  dry run: 1 ops · risk T2 · needs: manufacturing_authority + plant:B, ERP readiness
+  diff: 1 release(s)
+  ✓ Committed at csn 23, approved by human:b.weber  releases ['A-20:manufacturing@B:B']
+
+  MBOM plant B after ECN-102 (effectivity on the bracket lines):
+  A-20
+  ├─ S-30:engineering:A       find 30 · qty 1 · station B-2
+  ├─ C-243:engineering:A      qty 1 · station B-1 · operation OP05 apply threadlocker
+  ├─ KB-20-1                  qty 1
+     ├─ P-300:engineering:A      find 10 · qty 2 · units 1–1000
+     ├─ P-310:engineering:A      find 10 · qty 2 · units 1001–∞
+     ├─ P-301:engineering:A      find 20 · qty 1
+     ├─ F-8:engineering:A        find 40 · qty 8
+
+====================================================================================================
+RESULTS
+  plant A, unit 1000: builds F-8×8, P-300×2, P-301×1, S-30×1
+  plant A, unit 1001: builds F-8×8, P-301×1, P-310×2, S-30×1
+  plant B, unit 1000: builds C-243×1, F-8×8, P-300×2, P-301×1, S-30×1
+  plant B, unit 1001: builds C-243×1, F-8×8, P-301×1, P-310×2, S-30×1
+  ERP received: A-20:engineering:A, A-20:engineering:B, A-20:manufacturing@A:A, A-20:manufacturing@A:B, A-20:manufacturing@B:A, A-20:manufacturing@B:B
+  outbox: 46 events delivered after commit (changes, releases, work requests)
+  blame, plant B line P-310 qty: chain human:b.kumar → agent:mbom-planner#B7, approved by human:b.weber
+
+  Change notices:
+  CFG-7: 3 committed change sets — csn 5 admin1; csn 6 j.ortiz; csn 7 b.kumar
+  ECN-101: 9 committed change sets — csn 8 e.mueller; csn 9 e.mueller; csn 10 e.mueller; csn 11 e.mueller; csn 12 j.ortiz; csn 13 j.ortiz; csn 14 mbom-planner#B7; csn 15 j.ortiz; csn 16 mbom-planner#B7
+  ECN-102: 7 committed change sets — csn 17 e.mueller; csn 18 e.mueller; csn 19 e.mueller; csn 20 j.ortiz; csn 21 mbom-planner#B7; csn 22 j.ortiz; csn 23 mbom-planner#B7
+  history verifies: True (23 commits)

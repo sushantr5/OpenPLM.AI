@@ -1,7 +1,9 @@
 # SoR Workbench
 
 A web workbench for basic PLM work on the agent-native system of record (the "engine", developed in the research
-workspace `../System of Record/`). It is a separate project: it imports the engine and copies none of it.
+workspace `../System of Record/`). `engine/` holds a snapshot of the engine, so this repository runs on its own;
+`python tools/sync_engine.py` refreshes it from the research workspace (`--check` reports any difference). The engine's
+own tests run from `engine/`: `python -m unittest discover -s tests -p "test_*.py"`.
 
 **What you can do:**
 - find parts and read their structures (engineering and plant views, working or released, unit and date effectivity, the
@@ -21,8 +23,8 @@ The design, the research behind it (195 sources) and the decisions are in `../Sy
 ![Home](docs/screenshots/home.jpg)
 
 ## Run it
-Requirements: Python 3.9+ (standard library only) and the engine's folder (`../System of Record/prototype`, or set
-`SOR_ENGINE`). No packages, no build step.
+Requirements: Python 3.9+ (standard library only). The engine comes from `SOR_ENGINE` if set, else the research
+workspace (`../System of Record/prototype`) if present, else the bundled `engine/`. No packages, no build step.
 
 ```bash
 python -m workbench serve            # builds a demonstration record on first run, then serves http://127.0.0.1:8765
