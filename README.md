@@ -1,5 +1,7 @@
 # OpenPLM.AI
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 An agent-native **PLM system of record**. AI agents do real engineering work in it: they analyse changes, derive plant
 bills of materials and change CAD models. Every change an agent drafts is signed by a person with authority, and the
 record can prove who did what, under which authority, from which evidence.
@@ -113,4 +115,5 @@ workspace if it sits beside this repository, else `engine/`.
 - Not built: 3D viewing, markup, saved searches, mobile layout, access-review campaigns.
 
 ## License
-No license has been chosen yet.
+[MIT](LICENSE). FreeCAD, the Claude Code CLI and the Anthropic SDK are optional external tools with their own
+licenses; none of them is included in this repository.
