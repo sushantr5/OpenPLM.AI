@@ -89,7 +89,10 @@ workspace.
 | Now | hooks, agents, `/ship`, specs locally; `ci` and `cla` on GitHub | none required yet |
 | +2 weeks | `ai-review`, `security-review`, comment only | tune `REVIEW.md` on noise |
 | +4 weeks | `risk-gate` labels | compare tiers with your own judgement |
-| +6 weeks | ruleset, all checks required; `traceability.py --strict` once the gaps are closed | as above |
+| +6 weeks | ruleset, all checks required | as above |
+
+`ci` runs `traceability.py --strict`: a `must` requirement marked built (or verified) without a test fails the build,
+so code for a requirement reaches `main` only together with the test that proves it.
 
 ## Day to day
 - Local: `claude -w my-feature` (own worktree), work, then `/ship`.

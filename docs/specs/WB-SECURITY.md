@@ -6,11 +6,12 @@ turned against it. Written 2026-11-27 from `docs/WORKBENCH.md` ("How it is built
 pilot of the requirement format in [README.md](README.md).
 
 ### WB-SEC-01 — The workbench listens on localhost by default
-Status: built · Priority: must · Source: docs/WORKBENCH.md
+Status: verified · Priority: must · Source: docs/WORKBENCH.md
 When the workbench is started without a host option, the workbench shall listen on 127.0.0.1 only.
 Acceptance:
 - `python -m workbench serve` with no `--host` binds 127.0.0.1.
-Verified by: —
+- `serve()` called without a host binds 127.0.0.1.
+Verified by: tests/test_workbench_security.py::test_serve_listens_on_localhost_unless_told_otherwise
 
 ### WB-SEC-02 — Requests for another host are refused
 Status: verified · Priority: must · Source: docs/WORKBENCH.md (DNS rebinding)
@@ -20,11 +21,12 @@ Acceptance:
 Verified by: tests/test_api.py::test_sign_in_session_and_request_safety
 
 ### WB-SEC-03 — The session cookie cannot be read by scripts or sent cross-site
-Status: built · Priority: must · Source: docs/WORKBENCH.md
+Status: verified · Priority: must · Source: docs/WORKBENCH.md
 When the workbench sets the session cookie, the workbench shall mark it HttpOnly and SameSite=Strict.
 Acceptance:
 - The Set-Cookie header of a sign-in contains `HttpOnly` and `SameSite=Strict`.
-Verified by: —
+- The Set-Cookie header of a sign-out contains them too, with `Max-Age=0`.
+Verified by: tests/test_workbench_security.py::test_the_session_cookie_is_http_only_and_same_site_strict
 
 ### WB-SEC-04 — State-changing calls need the workbench header
 Status: verified · Priority: must · Source: docs/WORKBENCH.md
@@ -63,9 +65,14 @@ Verified by: tests/test_api.py::test_home_search_and_items_are_mediated,
 tests/test_api.py::test_a_change_set_file_is_hidden_once_its_item_is
 
 ### WB-SEC-08 — Engine data is shown as text, never as HTML
-Status: built · Priority: must · Source: docs/WORKBENCH.md
+Status: verified · Priority: must · Source: docs/WORKBENCH.md
 When the web UI shows a value that came from the engine, the web UI shall insert it as text, so markup in the record is
 displayed and never executed.
 Acceptance:
-- A part name containing `<img src=x onerror=...>` is displayed literally on the item page.
-Verified by: —
+- The element builder (`web/js/dom.js`) turns a string such as `<img src=x onerror=...>` into a text node, never an
+  element, and sets attribute values as strings.
+- No module in `web/` uses an HTML or code sink (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `DOMParser`,
+  `document.write`, `eval`, `new Function`, `srcdoc`).
+- Not covered by a test: an end-to-end check in a real browser (no browser in the test suite yet).
+Verified by: tests/js/dom_safety.test.mjs::[WB-SEC-08] text from the engine stays text in the element builder,
+tests/js/dom_safety.test.mjs::[WB-SEC-08] no module in web/ parses strings as HTML or code

@@ -6,9 +6,14 @@
     python .github/scripts/traceability.py --strict   gaps fail too
     python .github/scripts/traceability.py --matrix   print requirement -> status -> tests
 
-Broken links (always fail): a "Verified by" test that does not exist, a test docstring naming an unknown ID,
+Tests: Python test functions in tests/ and engine/tests/ (IDs in the docstring, e.g. "[WB-SEC-04] ..."), and
+node:test cases in tests/js/*.mjs (IDs in the test name, e.g. test("[WB-SEC-08] ...")). A "Verified by" entry is
+`path::function_name` for Python and `path::test name` for JavaScript (no commas in the name).
+
+Broken links (always fail): a "Verified by" test that does not exist, a test naming an unknown ID,
 an ID defined twice, a block without a valid Status or Priority.
-Gaps (reported; fail with --strict): a must requirement that is approved/built without a test, or verified without one.
+Gaps (reported; fail with --strict): a must requirement that is built (its code merged) without a test, or one
+marked verified without a test. "approved" without a test is expected: it is not built yet.
 Standard library only; runs from the repository root.
 """
 import ast
@@ -20,6 +25,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPEC_GLOB = os.path.join(ROOT, "docs", "specs", "*.md")
 TEST_GLOBS = ("tests/test_*.py", "engine/tests/test_*.py")
+JS_TEST_GLOB = "tests/js/*.mjs"
+JS_TEST_RX = re.compile(r"""\btest\(\s*(["'`])(.+?)\1""")
 STATUSES = {"proposed", "approved", "built", "verified", "retired"}
 PRIORITIES = {"must", "should", "could"}
 HEAD_RX = re.compile(r"^###\s+([A-Z]{2,5}(?:-[A-Z]{2,5})?-\d{2,3})\s+[—-]\s+(.+)$")
@@ -87,6 +94,10 @@ def collect_tests():
             for node in ast.walk(tree):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
                     out[f"{rel}::{node.name}"] = ID_RX.findall(ast.get_docstring(node) or "")
+    for path in sorted(glob.glob(os.path.join(ROOT, JS_TEST_GLOB))):
+        rel = os.path.relpath(path, ROOT).replace("\\", "/")
+        for m in JS_TEST_RX.finditer(open(path, encoding="utf-8-sig").read()):
+            out[f"{rel}::{m.group(2)}"] = ID_RX.findall(m.group(2))
     return out
 
 
@@ -110,7 +121,7 @@ def main(argv):
         r["all_tests"] = sorted(proven)
         if r["status"] == "verified" and not proven:
             gaps.append(f"{r['id']} is 'verified' but no test proves it ({r['where']})")
-        elif r["priority"] == "must" and r["status"] in ("approved", "built") and not proven:
+        elif r["priority"] == "must" and r["status"] == "built" and not proven:
             gaps.append(f"{r['id']} ({r['status']}, must) has no test yet ({r['where']})")
     if matrix:
         print(f"{'ID':<12} {'Status':<9} {'Prio':<6} Tests")

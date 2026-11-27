@@ -98,8 +98,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Requirement traceability (broken links fail; gaps are listed)
-        run: python .github/scripts/traceability.py --matrix
+      - name: Requirement traceability (broken links and untested must-requirements fail)
+        run: python .github/scripts/traceability.py --matrix --strict
       - name: Licence headers
         run: python .github/scripts/check_headers.py
       - name: Standard library only (no third-party imports outside the optional extras)

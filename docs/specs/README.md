@@ -34,8 +34,10 @@ Verified by: tests/test_api.py::test_sign_in_session_and_request_safety
 - **The sentence** — one "When/While/If …, the … shall …" sentence (the EARS pattern): one trigger, one system, one
   response. If it needs "and" twice, split it.
 - **Acceptance** — observable checks a test can make. No "works correctly".
-- **Verified by** — `path::test_name` for each test, or `—` when nothing proves it yet (a known gap).
-- A test can also name the requirement it proves in its docstring: `"""[WB-SEC-04] ..."""`.
+- **Verified by** — `path::test_function` for a Python test, `path::test name` for a JavaScript `node:test` case
+  (no commas in the name), separated by commas; or `—` when nothing proves it yet (a known gap).
+- A test also names the requirement it proves: in a Python docstring (`"""[WB-SEC-04] ..."""`) or at the start of a
+  JavaScript test name (`test("[WB-SEC-08] ...")`).
 
 ## How a requirement travels
 1. Someone opens an issue. The maintainer adds the label `agent:plan`.
@@ -50,6 +52,7 @@ Verified by: tests/test_api.py::test_sign_in_session_and_request_safety
 `python .github/scripts/traceability.py` (in CI and in the Stop hook):
 - **fails** when a "Verified by" test does not exist, a test names an unknown ID, an ID is defined twice, or a block is
   missing its Status line;
-- **reports** gaps: `must` requirements that are `approved` or `built` with no test, and `verified` ones with no test;
-- `--strict` turns gaps into failures (switch it on in CI once the gaps are closed);
+- **reports** gaps: `must` requirements that are `built` with no test, and `verified` ones with no test (`approved`
+  without a test is expected: not built yet);
+- `--strict` turns gaps into failures (CI runs it: there are no gaps today);
 - `--matrix` prints the requirement → status → tests table.
