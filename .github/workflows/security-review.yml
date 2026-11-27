@@ -1,0 +1,38 @@
+# Layer 3: automated security review. Open findings block the merge (required check).
+# Uses Anthropic's open-source action: https://github.com/anthropics/claude-code-security-review
+# Check its README for the current input/output names before relying on the fail step.
+name: security-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  security-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Already reviewed on the PR
+        if: github.event_name == 'merge_group'
+        run: echo "Security review ran on the pull request."
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+      - id: scan
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: anthropics/claude-code-security-review@main   # pin to a commit SHA in production
+        with:
+          comment-pr: true
+          claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Block on open findings
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.scan.outputs.findings-count != '0'
+        run: |
+          echo "Security review found ${{ steps.scan.outputs.findings-count }} issue(s). Fix them or get a security owner to dismiss."
+          exit 1

@@ -1,0 +1,64 @@
+# Layer 5: risk-tiered human approval.
+#   classify — on open/push: path rules + Claude risk-assessor -> label risk:low|medium|high
+#   risk-gate — on every PR event AND every review: enough human approvals for the tier?
+# Fork PRs skip classify (no secrets); the gate then uses the path rules and the default tier (medium),
+# and a stranger's PR always needs the maintainer's approval.
+# Make `risk-gate` a REQUIRED status check. Set branch protection "required approvals" to 0:
+# this check enforces the count per tier instead of a single fixed number.
+name: risk-gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
+  pull_request_review:
+    types: [submitted, dismissed]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  classify:
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: |
+          npm install -g @anthropic-ai/claude-code
+          pip install pyyaml
+      - env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_MODEL: claude-sonnet-5-5
+        run: python .github/scripts/risk_gate.py classify
+
+  risk-gate:
+    needs: classify
+    if: always() && (needs.classify.result == 'success' || needs.classify.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Approved on the PR
+        if: github.event_name == 'merge_group'
+        run: echo "Approvals were checked on the pull request."
+      - uses: actions/checkout@v4
+        if: github.event_name != 'merge_group'
+        with:
+          # always read the policy from the base branch so a PR cannot loosen its own gate
+          ref: ${{ github.event.pull_request.base.sha }}
+      - if: github.event_name != 'merge_group'
+        run: pip install pyyaml
+      - if: github.event_name != 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/scripts/risk_gate.py gate

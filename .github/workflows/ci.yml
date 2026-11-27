@@ -1,0 +1,128 @@
+# Layer 4: ordinary CI for OpenPLM.AI. Runs on PRs (including forks: no secrets are used here), on pushes to main
+# and in the merge queue. Job names are the required status checks: engine, workbench, web, repo-checks.
+name: ci
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]       # the README promises Python 3.9+, standard library only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Engine tests (SQLite)
+        working-directory: engine
+        run: python -m unittest discover -s tests -p "test_*.py"
+
+  engine-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pg-parallel, pg-serial]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "psycopg[binary]"
+      - name: Engine tests (PostgreSQL, ${{ matrix.mode }})
+        working-directory: engine
+        env:
+          SOR_TEST_PG: postgresql://postgres:ci-only-password@localhost:5432/postgres
+          SOR_PG_MODE: ${{ matrix.mode }}
+        run: python -m unittest discover -s tests -p "test_*.py"
+
+  workbench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Workbench API and agent host tests
+        run: python -m unittest discover -s tests -p "test_*.py"
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Web helper tests
+        run: node --test tests/js/*.mjs
+      - name: Every web module parses as an ES module
+        run: |
+          for f in web/js/*.js web/js/pages/*.js; do cp "$f" /tmp/probe.mjs && node --check /tmp/probe.mjs || { echo "::error file=$f::does not parse"; exit 1; }; done
+
+  repo-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Requirement traceability (broken links and untested must-requirements fail)
+        run: python .github/scripts/traceability.py --matrix --strict
+      - name: Licence headers
+        run: python .github/scripts/check_headers.py
+      - name: Standard library only (no third-party imports outside the optional extras)
+        run: |
+          python - <<'EOF'
+          import ast, pathlib, sys
+          # optional extras: PostgreSQL, the Claude API, FreeCAD (and its Import module), the benchmark report's plots
+          OPTIONAL = {"psycopg", "anthropic", "FreeCAD", "FreeCADGui", "Part", "Import", "PySide", "PySide2",
+                      "PySide6", "matplotlib"}
+          ours = {p.name for p in pathlib.Path(".").iterdir() if p.is_dir()} | \
+                 {f.stem for f in pathlib.Path(".").rglob("*.py")} | {"sor"}
+          std = set(sys.stdlib_module_names)
+          bad = []
+          for f in pathlib.Path(".").rglob("*.py"):
+              if any(part in (".git", ".github", ".claude") for part in f.parts):
+                  continue
+              for node in ast.walk(ast.parse(f.read_text(encoding="utf-8-sig"), str(f))):
+                  names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                          [node.module] if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 else []
+                  for n in names:
+                      top = n.split(".")[0]
+                      if top not in std and top not in OPTIONAL and top not in ours:
+                          bad.append(f"{f}: import {n}")
+          print("\n".join(bad) or "standard library only")
+          sys.exit(1 if bad else 0)
+          EOF

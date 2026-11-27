@@ -1,0 +1,63 @@
+# Contributor licence agreement (CONTRIBUTING.md, CLA.md). A required check.
+#   * maintainers (trusted_authors in .github/risk-policy.yml): pass
+#   * agent PRs (claude[bot] ...): pass when Prompted-by names a maintainer
+#   * everyone else: the CLA must be final, and the PR body must contain the agreement phrase, ticked or written
+#     out (the template's unticked box does not count)
+# Uses pull_request (never pull_request_target) and reads only the PR's metadata: no code from the PR runs here.
+name: cla
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checked on the pull request
+        if: github.event_name == 'merge_group'
+        run: echo "The CLA was checked on the pull request."
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}    # the policy from the base branch, not from the PR
+      - name: Check the agreement
+        if: github.event_name == 'pull_request'
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          pip install pyyaml >/dev/null
+          python - <<'EOF'
+          import os, re, sys, yaml
+          policy = yaml.safe_load(open(".github/risk-policy.yml", encoding="utf-8"))
+          trusted = set(policy.get("trusted_authors", []))
+          bots = set(policy.get("bot_authors", []))
+          cla = policy.get("cla", {})
+          author, body = os.environ["AUTHOR"], os.environ.get("BODY") or ""
+          if author in trusted:
+              print(f"@{author} is a maintainer."); sys.exit(0)
+          if os.environ["AUTHOR_TYPE"] == "Bot" or author in bots:
+              m = re.search(r"Prompted-by:\s*@([\w-]+)", body)
+              if m and m.group(1) in trusted:
+                  print(f"Agent PR prompted by maintainer @{m.group(1)}."); sys.exit(0)
+              print("::error::Agent PR without `Prompted-by: @<maintainer>`."); sys.exit(1)
+          if not cla.get("final", False):
+              print("::error::The CLA is still a draft (CONTRIBUTING.md): code from contributors other than the "
+                    "maintainer cannot be merged yet. Please open an issue describing the change."); sys.exit(1)
+          # The PR template carries the phrase in an unticked box: it counts only when ticked or written out,
+          # never inside an HTML comment or an unticked box.
+          text = re.sub(r"<!--.*?(-->|$)", "", body, flags=re.S)
+          text = "\n".join(l for l in text.splitlines() if not re.match(r"\s*[-*+]\s*\[\s\]", l))
+          if cla["agreement_phrase"].lower() not in text.lower():
+              print("::error::Tick the CLA box in the PR description, or add this line: "
+                    f"{cla['agreement_phrase']}"); sys.exit(1)
+          print(f"@{author} agreed to the CLA.")
+          EOF

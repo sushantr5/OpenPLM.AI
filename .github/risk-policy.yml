@@ -1,0 +1,94 @@
+# Risk policy for OpenPLM.AI — read by the risk-gate workflow and the risk-assessor agent.
+# The tier is set by the CHANGE, not the author. Path rules are a floor;
+# the AI classifier can raise the tier but never lower it.
+# Rule of thumb here: anything that decides who may read or write the record, what a capability allows,
+# whether a commit is valid, or what a signature binds to is high.
+
+# ---- solo-maintainer mode ----------------------------------------------------
+# GitHub does not let you approve your own PR, and there is one maintainer.
+# Your own PRs count you as the one human in the loop; agent PRs at medium/high risk need YOUR
+# approval (as the prompter); a PR from anyone else always needs your approval (public repo).
+# When a second maintainer joins, set solo_mode: false and approvals_required.high: 2.
+solo_mode: true
+
+approvals_required:     # human approvals on the current head commit (bots never count)
+  low: 0
+  medium: 1
+  high: 1
+
+trusted_authors:        # maintainers: only they get the zero-approval path and may be named in Prompted-by
+  - sushantr5
+
+bot_authors:            # PRs from these need "Prompted-by: @maintainer" in the body
+  - claude[bot]
+  - github-actions[bot]
+  - dependabot[bot]
+
+# Contributor licence agreement (CONTRIBUTING.md, CLA.md). Read by the cla workflow.
+cla:
+  final: false          # while the CLA is a draft, code PRs from non-maintainers cannot be merged
+  agreement_phrase: "I have read and agree to CLA.md"
+
+paths:
+  high:
+    # the trust path: commit authority, validation, policy, capabilities, identity, signatures, history
+    - "engine/sor/kernel.py"
+    - "engine/sor/admission.py"
+    - "engine/sor/validation.py"
+    - "engine/sor/policy.py"
+    - "engine/sor/capability.py"
+    - "engine/sor/identity.py"
+    - "engine/sor/changes.py"
+    - "engine/sor/intents.py"
+    - "engine/sor/intent_specs.py"
+    - "engine/sor/schema.py"
+    - "engine/sor/hashing.py"
+    - "engine/sor/backends.py"
+    - "engine/sor/admin.py"
+    - "engine/sor/workspace.py"        # mediated reads for the UI
+    - "engine/sor/search.py"           # permission-aware index
+    - "engine/sor/enterprise.py"       # file reads, exports, disclosure ledger
+    - "engine/sor/mcp_server.py"       # the agent surface
+    # tests that guard the invariants — weakening them is as risky as the code
+    - "engine/tests/test_security.py"
+    - "engine/tests/test_admission.py"
+    - "engine/tests/test_agent_delegation.py"
+    - "engine/tests/test_admin.py"
+    # the agent host: what an agent can reach, and how a run stops
+    - "agenthost/bridge.py"
+    - "agenthost/runtime.py"
+    - "agenthost/claude_code.py"
+    - "agenthost/claude.py"
+    - "agenthost/cad_tools.py"
+    - "agenthost/adapters/**"
+    # the web server's safety (Host check, CSRF header, CSP, sessions, static file confinement)
+    - "workbench/server.py"
+    # licensing and contribution terms
+    - "LICENSE"
+    - "COMMERCIAL.md"
+    - "CLA.md"
+    # delivery and the pipeline itself
+    - ".github/**"
+    - ".claude/**"
+    - "tools/sync_engine.py"
+  medium:
+    - "CLAUDE.md"
+    - "REVIEW.md"
+    - "CONTRIBUTING.md"
+    - "docs/specs/**"                  # requirements drive the agents: you approve every change to them
+    - "engine/**"                      # the rest of the engine snapshot (process, compare, demos, bench, tests)
+    - "agenthost/**"
+    - "workbench/**"
+    - "connectors/**"
+    - "web/**"
+    - "tests/**"
+    - "tools/**"
+    - "cad/**"
+  low:
+    - "docs/**"
+    - "evals/**"
+    - "README.md"
+    - "**/*.md"
+
+# Files that match no rule fall back to this tier.
+default_tier: medium
