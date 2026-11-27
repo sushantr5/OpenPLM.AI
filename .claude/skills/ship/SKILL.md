@@ -28,7 +28,7 @@ Launch the `risk-assessor` subagent. Put its tier and reasons in the PR.
 If steps 2–3 have gone around 3 times and are still producing new important findings, stop. Tell the user the approach may be wrong and propose an alternative instead of patching again.
 
 ## 6. Open the PR
-Push the branch (never `main`) and open a PR with `gh pr create` using `.github/pull_request_template.md`. Fill in:
+Push the branch (never `main`) and open a PR with `gh pr create` using `.github/PULL_REQUEST_TEMPLATE.md`. Fill in:
 - **Testing** — the commands you ran and their pasted output
 - **Risk** — tier + reasons from step 4
 - **Requirements** — `Implements: WB-SEC-04, ...` (IDs from `docs/specs/`), or "none" for a pure refactor

@@ -1,7 +1,8 @@
 # Contributor licence agreement (CONTRIBUTING.md, CLA.md). A required check.
 #   * maintainers (trusted_authors in .github/risk-policy.yml): pass
 #   * agent PRs (claude[bot] ...): pass when Prompted-by names a maintainer
-#   * everyone else: the PR body must contain the agreement phrase, and the CLA must be final
+#   * everyone else: the CLA must be final, and the PR body must contain the agreement phrase, ticked or written
+#     out (the template's unticked box does not count)
 # Uses pull_request (never pull_request_target) and reads only the PR's metadata: no code from the PR runs here.
 name: cla
 
@@ -51,7 +52,12 @@ jobs:
           if not cla.get("final", False):
               print("::error::The CLA is still a draft (CONTRIBUTING.md): code from contributors other than the "
                     "maintainer cannot be merged yet. Please open an issue describing the change."); sys.exit(1)
-          if cla["agreement_phrase"].lower() not in body.lower():
-              print(f"::error::Add this line to the PR description: {cla['agreement_phrase']}"); sys.exit(1)
+          # The PR template carries the phrase in an unticked box: it counts only when ticked or written out,
+          # never inside an HTML comment or an unticked box.
+          text = re.sub(r"<!--.*?(-->|$)", "", body, flags=re.S)
+          text = "\n".join(l for l in text.splitlines() if not re.match(r"\s*[-*+]\s*\[\s\]", l))
+          if cla["agreement_phrase"].lower() not in text.lower():
+              print("::error::Tick the CLA box in the PR description, or add this line: "
+                    f"{cla['agreement_phrase']}"); sys.exit(1)
           print(f"@{author} agreed to the CLA.")
           EOF
